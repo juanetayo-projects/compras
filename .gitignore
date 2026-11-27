@@ -1,0 +1,21 @@
+logs
+*.log
+npm-debug.log*
+node_modules
+dist
+dist-ssr
+*.local
+.env
+.env.*
+
+# Insumos del cliente y datos migrados (información comercial de proveedores): nunca al repo
+docs/*.xlsx
+docs/~$*
+scripts/migracion/*.sql
+scripts/migracion/*.json
+
+.vscode/*
+!.vscode/extensions.json
+.idea
+.DS_Store
+*.sw?

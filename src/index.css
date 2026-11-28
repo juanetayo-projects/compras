@@ -72,3 +72,15 @@ body {
   position: sticky; bottom: -1rem; z-index: 5; margin-bottom: -1rem; padding-bottom: 1rem;
   background-color: #fff; box-shadow: 0 -8px 12px -10px rgb(15 23 42 / 0.25);
 }
+
+/* Termómetro de la vista de ejecución (ProgresoEnvio.tsx) */
+@keyframes termometroFranjas { from { background-position: 0 0 } to { background-position: 40px 0 } }
+.termometro-relleno {
+  background-image:
+    repeating-linear-gradient(45deg, rgba(255,255,255,0.28) 0 10px, transparent 10px 20px),
+    linear-gradient(90deg, #5eead4, #38bdf8, #0D2D6B);
+  background-size: 40px 100%, 100% 100%;
+  animation: termometroFranjas .8s linear infinite;
+  box-shadow: 0 0 12px rgba(56, 189, 248, 0.6);
+}
+@media (prefers-reduced-motion: reduce) { .termometro-relleno { animation: none } }

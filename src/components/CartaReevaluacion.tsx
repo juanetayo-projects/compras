@@ -8,6 +8,7 @@ import { TEXTO_SALUDO, cartaBase64, descargarCarta, ponderado, textoResultado, t
 import type { Consolidado, Reevaluacion } from '../lib/tipos'
 import type { Proveedor } from '../hooks/useCatalogos'
 import { Badge, Boton, CLASE_CAMPO, Campo, Modal } from './ui'
+import ProgresoEnvio, { diagnosticar, type ClavePaso, type EstadoPaso, type Falla } from './ProgresoEnvio'
 
 export type FilaReev = { cons: Consolidado; proveedor?: Proveedor; reev: Reevaluacion | null }
 type Envio = { id: number; destinatarios: string; estado: string; detalle: string | null; created_at: string }
@@ -21,6 +22,11 @@ export default function CartaReevaluacion({ fila, anio, semestre, puedeEditar, o
   const [param, setParam] = useState<Record<string, string>>({})
   const [envios, setEnvios] = useState<Envio[]>([])
   const [trabajando, setTrabajando] = useState<'' | 'guardar' | 'pdf' | 'enviar'>('')
+  const [progreso, setProgreso] = useState(false)
+  const [pasos, setPasos] = useState<Record<ClavePaso, EstadoPaso>>({ guardar: 'pendiente', pdf: 'pendiente', enviar: 'pendiente', registro: 'pendiente' })
+  const [falla, setFalla] = useState<Falla | null>(null)
+  const [pasoFallido, setPasoFallido] = useState<ClavePaso | null>(null)
+  const [destino, setDestino] = useState('')
 
   useEffect(() => {
     if (!fila) return
@@ -85,22 +91,50 @@ export default function CartaReevaluacion({ fila, anio, semestre, puedeEditar, o
       titulo: 'Enviar resultado al proveedor', textoConfirmar: 'Enviar correo',
     })
     if (!ok) return
-    const id = await guardar(true)
-    if (!id) return
-    setTrabajando('enviar')
+    setDestino(destinos)
+    await ejecutarEnvio()
+  }
+
+  /** Envío paso a paso con termómetro; si un paso falla se detiene y explica qué hacer */
+  async function ejecutarEnvio() {
+    const estados: Record<ClavePaso, EstadoPaso> = { guardar: 'pendiente', pdf: 'pendiente', enviar: 'pendiente', registro: 'pendiente' }
+    const marcar = (k: ClavePaso, e: EstadoPaso) => { estados[k] = e; setPasos({ ...estados }) }
+    setFalla(null); setPasoFallido(null); setPasos({ ...estados }); setProgreso(true); setTrabajando('enviar')
+    let actual: ClavePaso = 'guardar'
     try {
+      marcar('guardar', 'en_curso')
+      const { data: reev, error: e1 } = await supabase.from('reevaluaciones').upsert({
+        proveedor_id: cons.proveedor_id, anio, semestre, n_evaluaciones: cons.n_evaluaciones,
+        c1: cons.c1, c2: cons.c2, c3: cons.c3, c4: cons.c4, c5: cons.c5, c6: cons.c6, puntaje: cons.puntaje, categoria: cons.categoria,
+        plan_mejora: plan.trim() || null,
+      }, { onConflict: 'proveedor_id,anio,semestre' }).select('id').single()
+      if (e1 || !reev) throw new Error(e1?.message ?? 'Sin respuesta al guardar')
+      marcar('guardar', 'ok')
+
+      actual = 'pdf'; marcar('pdf', 'en_curso')
       const pdfBase64 = await cartaBase64(datos)
-      const { data, error } = await supabase.functions.invoke('enviar-reevaluacion', { body: { reevaluacionId: id, pdfBase64, textoResultado: textoResultado(datos) } })
+      if (!pdfBase64 || pdfBase64.length < 1000) throw new Error('El PDF generado está vacío')
+      marcar('pdf', 'ok')
+
+      actual = 'enviar'; marcar('enviar', 'en_curso')
+      const { data, error } = await supabase.functions.invoke('enviar-reevaluacion', { body: { reevaluacionId: reev.id, pdfBase64, textoResultado: textoResultado(datos) } })
       if (error) {
         const detalle = await (error as { context?: Response }).context?.json?.().catch(() => null)
-        throw new Error(detalle?.error ?? error.message)
+        const estado = (error as { context?: Response }).context?.status
+        throw new Error(`${detalle?.error ?? error.message}${estado ? ` (HTTP ${estado})` : ''}`)
       }
       if (data?.error) throw new Error(data.error)
-      notify(`Correo enviado a ${destinos}.`, 'success')
+      marcar('enviar', 'ok')
+
+      actual = 'registro'; marcar('registro', 'en_curso')
+      const { data: verif } = await supabase.from('reevaluaciones').select('estado').eq('id', reev.id).single()
+      if (verif?.estado !== 'enviada') throw new Error('El correo salió pero no se confirmó el registro del envío. Actualice la página para verificar el estado.')
+      marcar('registro', 'ok')
       onCambio()
-      onClose()
     } catch (e) {
-      notify(`No se pudo enviar el correo: ${(e as Error).message}`, 'error')
+      marcar(actual, 'error')
+      setPasoFallido(actual)
+      setFalla(diagnosticar(actual, e))
     } finally {
       setTrabajando('')
     }
@@ -213,6 +247,9 @@ export default function CartaReevaluacion({ fila, anio, semestre, puedeEditar, o
           {!puedeEditar && <p className="rounded-xl bg-amber-50 p-3 text-xs text-amber-800">Solo el coordinador de compras o el administrador pueden guardar y enviar cartas.</p>}
         </aside>
       </div>
+      <ProgresoEnvio abierto={progreso} estados={pasos} falla={falla} destino={destino} pasoFallido={pasoFallido}
+        onReintentar={ejecutarEnvio}
+        onCerrar={() => { const exito = !falla && pasos.registro === 'ok'; setProgreso(false); if (exito) onClose() }} />
     </Modal>
   )
 }

@@ -19,3 +19,6 @@ scripts/migracion/*.json
 .idea
 .DS_Store
 *.sw?
+
+# Capturas para el flyer (contienen datos de proveedores): solo locales
+docs/flyer/*.png

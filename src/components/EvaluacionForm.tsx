@@ -13,7 +13,6 @@ import { Badge, Boton, CLASE_CAMPO, Calculado, Campo, Modal, SelectBuscable } fr
 export type ObjetivoEvaluacion =
   | { tipo: 'solicitud'; solicitud: Solicitud; evaluacion?: Evaluacion | null }
   | { tipo: 'evaluacion'; evaluacion: Evaluacion }
-  | { tipo: 'manual' }
 
 type Crit = Record<ClaveCriterio, number | null>
 const critVacios = (): Crit => ({ c1_cantidades: 3, c2_tiempo: null, c3_estado: 3, c4_desabastecimiento: 3, c5_reclamos: 3, c6_efectividad: 3 })

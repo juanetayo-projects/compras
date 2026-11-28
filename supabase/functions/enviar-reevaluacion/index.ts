@@ -19,6 +19,12 @@ const REMITENTE = 'Compras CAC Santa Bárbara <notificaciones@cacsantabarbara.co
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!))
 const COLOR: Record<string, string> = { Cumple: '#059669', 'Debe mejorar': '#D97706', 'No cumple': '#E11D48' }
+const ACCION: Record<string, string> = { Cumple: 'Cumple satisfactoriamente', 'Debe mejorar': 'Emitir plan de mejora', 'No cumple': 'Proveedor de riesgo: emitir plan de mejora' }
+const CRITERIOS: [string, number][] = [
+  ['Cantidades y referencias entregadas', 0.2], ['Tiempo de entrega o prestación del servicio', 0.3],
+  ['Estado de recepción de productos y/o servicios', 0.3], ['Opciones frente a desabastecimiento', 0.1],
+  ['Generación de reclamos y/o devoluciones', 0.05], ['Efectividad de reclamos y/o devoluciones', 0.05],
+]
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS })
@@ -55,31 +61,76 @@ Deno.serve(async (req) => {
   const p = Object.fromEntries((params ?? []).map((x) => [x.clave, x.valor]))
   const bcc = String(p.correo_copia ?? '').split(/[;,]/).map((c) => c.trim()).filter((c) => EMAIL_RE.test(c))
 
-  const periodo = `${reev.semestre === 1 ? 'primer' : 'segundo'} semestre de ${reev.anio}`
-  const puntaje = Number(reev.puntaje).toFixed(2).replace('.', ',')
-  const asunto = `Resultado reevaluación de proveedor — ${periodo} — ${prov.razon_social}`
-  const html = `<!doctype html><html><body style="margin:0;background:#E4E9F3;font-family:Segoe UI,Arial,sans-serif;color:#1f2937">
-  <table width="100%" cellpadding="0" cellspacing="0" style="padding:24px 0"><tr><td align="center">
-  <table width="600" cellpadding="0" cellspacing="0" style="background:#fff;border-radius:16px;overflow:hidden;box-shadow:0 8px 24px rgba(13,45,107,.12)">
-    <tr><td style="background:linear-gradient(135deg,#0D2D6B,#16468E);background-color:#0D2D6B;padding:24px;text-align:center">
-      <img src="${LOGO_URL}" alt="CAC Santa Bárbara" height="46" style="display:block;margin:0 auto 8px"/>
-      <div style="color:#fff;font-size:17px;font-weight:600">Resultado reevaluación del proveedor</div>
-      <div style="color:#cfdaf0;font-size:12px">Compras y Suministros · ${esc(periodo)}</div></td></tr>
-    <tr><td style="padding:24px 28px;font-size:14px;line-height:1.6">
-      <p>Señores <b>${esc(prov.razon_social)}</b> (NIT ${esc(prov.nit)}):</p>
-      <p>Reciba un cordial saludo. Como aliados estratégicos de la Clínica CAC Santa Bárbara, le compartimos el resultado de la reevaluación de proveedores del ${esc(periodo)}, realizada en cumplimiento de la NTC ISO 9001:2015.</p>
-      <table width="100%" cellpadding="0" cellspacing="0" style="margin:16px 0;border:1px solid #e2e8f0;border-radius:12px"><tr>
-        <td style="padding:14px;text-align:center"><div style="font-size:11px;color:#64748b;text-transform:uppercase">Calificación</div><div style="font-size:30px;font-weight:700;color:#0D2D6B">${puntaje}</div><div style="font-size:11px;color:#64748b">sobre 3,00</div></td>
-        <td style="padding:14px;text-align:center"><div style="font-size:11px;color:#64748b;text-transform:uppercase">Categoría</div><div style="display:inline-block;margin-top:6px;padding:4px 14px;border-radius:999px;color:#fff;font-weight:600;background:${COLOR[reev.categoria] ?? '#0D2D6B'}">${esc(reev.categoria ?? '')}</div></td>
-        <td style="padding:14px;text-align:center"><div style="font-size:11px;color:#64748b;text-transform:uppercase">OC evaluadas</div><div style="font-size:30px;font-weight:700;color:#0D2D6B">${reev.n_evaluaciones}</div></td>
-      </tr></table>
-      <p>${esc(String(textoResultado ?? ''))}</p>
-      ${reev.plan_mejora ? `<p style="background:#FEF3C7;border-radius:10px;padding:10px 12px"><b>Plan de mejora:</b> ${esc(reev.plan_mejora)}</p>` : ''}
-      <p>Adjuntamos la carta RED-GCS-F-014 con el detalle por criterio. En caso de dudas o comentarios puede comunicarse a: ${esc(p.correos_contacto ?? '')}.</p>
-      <p style="margin-top:20px">Cordialmente,<br/><b>${esc(p.firma2_nombre ?? '')}</b> · ${esc(p.firma2_cargo ?? '')}<br/><b>${esc(p.firma1_nombre ?? '')}</b> · ${esc(p.firma1_cargo ?? '')}</p>
-    </td></tr>
-    <tr><td style="background:#EAF0FA;padding:12px;text-align:center;font-size:11px;color:#64748b">Clínica CAC Santa Bárbara · Proceso de Compras y Suministros · Mensaje generado automáticamente</td></tr>
-  </table></td></tr></table></body></html>`
+  const periodo = `${reev.semestre === 1 ? 'primer' : 'segundo'} semestre (${reev.semestre === 1 ? 'enero – junio' : 'julio – diciembre'}) de ${reev.anio}`
+  const num = (v: unknown) => (v === null || v === undefined ? '—' : Number(v).toFixed(2).replace('.', ','))
+  const puntaje = num(reev.puntaje)
+  const color = COLOR[reev.categoria] ?? '#0D2D6B'
+  const fondo: Record<string, string> = { Cumple: '#ECFDF5', 'Debe mejorar': '#FFFBEB', 'No cumple': '#FFF1F2' }
+  const asunto = `Resultado reevaluación de proveedor ${reev.anio}-S${reev.semestre} — ${prov.razon_social}`
+  const filas = CRITERIOS.map(([t, peso], i) => {
+    const v = Number(reev[`c${i + 1}`] ?? 0)
+    const c = v >= 2.5 ? '#059669' : v >= 2 ? '#D97706' : '#E11D48'
+    return `<tr>
+      <td style="padding:8px 10px;border-top:1px solid #E2E8F0;font-size:13px;color:#334155">${i + 1}. ${t}</td>
+      <td style="padding:8px 10px;border-top:1px solid #E2E8F0;width:130px">
+        <div style="background:#E2E8F0;border-radius:99px;height:8px;width:110px"><div style="background:${c};border-radius:99px;height:8px;width:${Math.round((v / 3) * 110)}px"></div></div></td>
+      <td style="padding:8px 10px;border-top:1px solid #E2E8F0;text-align:center;font-size:13px;font-weight:700;color:${c}">${num(v)}</td>
+      <td style="padding:8px 10px;border-top:1px solid #E2E8F0;text-align:center;font-size:12px;color:#64748B">${peso * 100}%</td>
+      <td style="padding:8px 10px;border-top:1px solid #E2E8F0;text-align:center;font-size:13px;font-weight:700;color:#0D2D6B">${num(Math.round(v * peso * 100) / 100)}</td></tr>`
+  }).join('')
+  const kpi = (titulo: string, valor: string, sub: string, borde = true) => `<td width="33%" style="padding:14px 8px;text-align:center;${borde ? 'border-right:1px solid #E2E8F0' : ''}">
+      <div style="font-size:10px;letter-spacing:.06em;color:#64748B;text-transform:uppercase">${titulo}</div>
+      <div style="font-size:26px;font-weight:700;color:#0D2D6B;line-height:1.3">${valor}</div><div style="font-size:11px;color:#94A3B8">${sub}</div></td>`
+  const html = `<!doctype html><html lang="es"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width"/></head>
+<body style="margin:0;background:#E4E9F3;font-family:'Segoe UI',Arial,sans-serif;color:#1f2937">
+<div style="display:none;max-height:0;overflow:hidden">Calificación ${puntaje} sobre 3,00 · ${esc(reev.categoria ?? '')} · ${esc(periodo)}</div>
+<table width="100%" cellpadding="0" cellspacing="0" style="padding:24px 8px"><tr><td align="center">
+<table width="640" cellpadding="0" cellspacing="0" style="max-width:640px;background:#fff;border-radius:18px;overflow:hidden;box-shadow:0 10px 30px rgba(13,45,107,.14)">
+  <tr><td style="background:#0D2D6B;background-image:linear-gradient(135deg,#0D2D6B,#16468E);padding:26px 28px">
+    <table width="100%" cellpadding="0" cellspacing="0"><tr>
+      <td><img src="${LOGO_URL}" alt="Clínica CAC Santa Bárbara" height="44" style="display:block"/></td>
+      <td align="right" style="color:#C7D5F0;font-size:11px;line-height:1.5">RED-GCS-F-014<br/>Compras y Suministros</td></tr></table>
+    <div style="color:#fff;font-size:20px;font-weight:600;margin-top:18px">Resultado de la reevaluación del proveedor</div>
+    <div style="color:#C7D5F0;font-size:13px;margin-top:2px">${esc(periodo)}</div></td></tr>
+  <tr><td style="padding:24px 28px 4px">
+    <table width="100%" cellpadding="0" cellspacing="0" style="background:#F8FAFC;border:1px solid #E2E8F0;border-radius:12px"><tr>
+      <td style="padding:12px 14px;font-size:12px;color:#64748B">PROVEEDOR<div style="font-size:15px;font-weight:700;color:#0F172A;margin-top:2px">${esc(prov.razon_social)}</div>
+      <div style="font-size:12px;color:#64748B">NIT ${esc(prov.nit)}${prov.categoria ? ` · ${esc(prov.categoria)}` : ''}</div></td></tr></table>
+    <p style="font-size:14px;line-height:1.65;margin:18px 0 0">Reciba un cordial saludo. Como aliados estratégicos de la Clínica CAC Santa Bárbara, le compartimos el resultado de la reevaluación de proveedores realizada en cumplimiento de la NTC ISO 9001:2015, con base en las compras efectuadas durante el ${esc(periodo)}.</p>
+  </td></tr>
+  <tr><td style="padding:18px 28px 0">
+    <table width="100%" cellpadding="0" cellspacing="0" style="border:1px solid #E2E8F0;border-radius:12px;overflow:hidden"><tr>
+      ${kpi('Calificación', puntaje, 'sobre 3,00')}
+      <td width="34%" style="padding:14px 8px;text-align:center;border-right:1px solid #E2E8F0;background:${fondo[reev.categoria] ?? '#fff'}">
+        <div style="font-size:10px;letter-spacing:.06em;color:#64748B;text-transform:uppercase">Categoría</div>
+        <div style="display:inline-block;margin-top:8px;padding:5px 16px;border-radius:99px;background:${color};color:#fff;font-size:14px;font-weight:700">${esc(reev.categoria ?? '')}</div>
+        <div style="font-size:11px;color:#64748B;margin-top:6px">${esc(ACCION[reev.categoria] ?? '')}</div></td>
+      ${kpi('OC evaluadas', String(reev.n_evaluaciones), 'en el semestre', false)}
+    </tr></table></td></tr>
+  <tr><td style="padding:20px 28px 0">
+    <div style="font-size:12px;font-weight:700;color:#0D2D6B;letter-spacing:.05em;text-transform:uppercase;margin-bottom:6px">Detalle por criterio</div>
+    <table width="100%" cellpadding="0" cellspacing="0" style="border:1px solid #E2E8F0;border-radius:12px;overflow:hidden">
+      <tr style="background:#0D2D6B"><td style="padding:8px 10px;color:#fff;font-size:11px">CRITERIO</td><td></td>
+        <td style="padding:8px 10px;color:#fff;font-size:11px;text-align:center">PROMEDIO</td><td style="padding:8px 10px;color:#fff;font-size:11px;text-align:center">PESO</td>
+        <td style="padding:8px 10px;color:#fff;font-size:11px;text-align:center">RESULTADO</td></tr>
+      ${filas}
+      <tr style="background:#EAF0FA"><td colspan="3" style="padding:10px;font-size:13px;font-weight:700;color:#0D2D6B">CALIFICACIÓN DEL PROVEEDOR</td>
+        <td style="padding:10px;text-align:center;font-size:12px;font-weight:700">100%</td><td style="padding:10px;text-align:center;font-size:16px;font-weight:700;color:#0D2D6B">${puntaje}</td></tr>
+    </table>
+    <div style="font-size:11px;color:#94A3B8;margin-top:6px">Rangos: 2,50 – 3,00 Cumple · 2,00 – 2,49 Debe mejorar · 1,00 – 1,99 No cumple</div></td></tr>
+  <tr><td style="padding:16px 28px 0;font-size:14px;line-height:1.65">
+    <p style="margin:0">${esc(String(textoResultado ?? ''))}</p>
+    ${reev.plan_mejora ? `<div style="margin-top:14px;background:#FFFBEB;border:1px solid #FDE68A;border-left:4px solid #D97706;border-radius:10px;padding:12px 14px"><div style="font-size:12px;font-weight:700;color:#92400E;text-transform:uppercase">Plan de mejora</div><div style="font-size:13px;color:#78350F;margin-top:4px;white-space:pre-line">${esc(reev.plan_mejora)}</div></div>` : ''}
+    <p style="margin:16px 0 0">Adjuntamos la carta <b>RED-GCS-F-014</b> en PDF con el resultado oficial. En caso de dudas o comentarios puede comunicarse a: ${esc(p.correos_contacto ?? '')}.</p>
+  </td></tr>
+  <tr><td style="padding:22px 28px 26px">
+    <table width="100%" cellpadding="0" cellspacing="0"><tr>
+      <td width="46%" style="font-size:13px;border-top:2px solid #0D2D6B;padding-top:8px"><b>${esc(p.firma1_nombre ?? '')}</b><br/><span style="font-size:11px;color:#64748B">${esc(p.firma1_cargo ?? '')}</span></td>
+      <td width="8%"></td>
+      <td width="46%" style="font-size:13px;border-top:2px solid #0D2D6B;padding-top:8px"><b>${esc(p.firma2_nombre ?? '')}</b><br/><span style="font-size:11px;color:#64748B">${esc(p.firma2_cargo ?? '')}</span></td>
+    </tr></table></td></tr>
+  <tr><td style="background:#EAF0FA;padding:14px;text-align:center;font-size:11px;color:#64748B">Clínica CAC Santa Bárbara · Proceso de Compras y Suministros<br/>Mensaje generado automáticamente desde la app de Compras.</td></tr>
+</table></td></tr></table></body></html>`
 
   const archivo = `Reevaluacion_${String(prov.razon_social).replace(/[^A-Za-z0-9]+/g, '_').slice(0, 40)}_${reev.anio}-S${reev.semestre}.pdf`
   const resp = await fetch('https://api.resend.com/emails', {

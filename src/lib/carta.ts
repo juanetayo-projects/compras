@@ -16,6 +16,9 @@ export type DatosCarta = {
   correosContacto: string
 }
 
+/** Aporte del criterio a la calificación (promedio × peso), como en RED-GCS-F-012 */
+export const ponderado = (v: number | null | undefined, peso: number) => (v === null || v === undefined || Number.isNaN(v) ? null : Math.round(v * peso * 100) / 100)
+
 export const periodoTexto = (anio: number, semestre: 1 | 2) => `${semestre === 1 ? 'primer' : 'segundo'} semestre (${semestre === 1 ? 'enero – junio' : 'julio – diciembre'}) de ${anio}`
 
 export function textoResultado(d: DatosCarta) {
@@ -106,15 +109,17 @@ async function definicion(d: DatosCarta): Promise<any> {
       { text: 'REEVALUACIÓN', bold: true, color: 'white', fillColor: AZUL, alignment: 'center', margin: [0, 12, 0, 0], fontSize: 10 },
       {
         table: {
-          widths: [22, '*', 70, 50],
+          widths: [22, '*', 58, 42, 62],
           body: [
             [celda('N°', { bold: true, fillColor: '#EAF0FA' }), celda('Criterios', { bold: true, fillColor: '#EAF0FA' }),
-              celda('Resultado', { bold: true, fillColor: '#EAF0FA', alignment: 'center' }), celda('Peso', { bold: true, fillColor: '#EAF0FA', alignment: 'center' })],
+              celda('Promedio (1-3)', { bold: true, fillColor: '#EAF0FA', alignment: 'center' }), celda('Peso', { bold: true, fillColor: '#EAF0FA', alignment: 'center' }),
+              celda('Resultado', { bold: true, fillColor: '#EAF0FA', alignment: 'center' })],
             ...CRITERIOS.map((c, i) => [celda(String(i + 1), { alignment: 'center' }), celda(c.titulo),
-              celda(puntajeTxt(d.criterios[i]), { alignment: 'center' }), celda(`${Math.round(c.peso * 100)} %`, { alignment: 'center' })]),
-            [{ text: 'CALIFICACIÓN PROVEEDOR', colSpan: 2, bold: true, fontSize: 9.5, margin: [4, 4, 4, 4], fillColor: '#EAF0FA' }, {},
-              { text: puntajeTxt(d.puntaje), bold: true, alignment: 'center', fontSize: 11, color: AZUL, margin: [0, 3, 0, 3], fillColor: '#EAF0FA' },
-              celda('100 %', { alignment: 'center', bold: true, fillColor: '#EAF0FA' })],
+              celda(puntajeTxt(d.criterios[i]), { alignment: 'center' }), celda(`${Math.round(c.peso * 100)} %`, { alignment: 'center' }),
+              celda(puntajeTxt(ponderado(d.criterios[i], c.peso)), { alignment: 'center', bold: true })]),
+            [{ text: 'CALIFICACIÓN PROVEEDOR', colSpan: 3, bold: true, fontSize: 9.5, margin: [4, 4, 4, 4], fillColor: '#EAF0FA' }, {}, {},
+              celda('100 %', { alignment: 'center', bold: true, fillColor: '#EAF0FA' }),
+              { text: puntajeTxt(d.puntaje), bold: true, alignment: 'center', fontSize: 11, color: AZUL, margin: [0, 3, 0, 3], fillColor: '#EAF0FA' }],
           ],
         },
         layout: { hLineColor: BORDE, vLineColor: BORDE },

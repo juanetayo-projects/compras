@@ -106,13 +106,13 @@ export default function Reevaluacion() {
           { label: 'Pendientes de envío', value: n('pendientes'), tono: 'blue', icono: FileCheck2, onClick: () => alternar('pendientes'), activo: filtro === 'pendientes' },
           { label: 'Proveedor sin correo', hint: 'Complete el correo en Proveedores', value: n('sincorreo'), tono: 'slate', icono: MailX, onClick: () => alternar('sincorreo'), activo: filtro === 'sincorreo' },
         ]} />
-        <FilterBar vertical onLimpiar={() => { setTexto(''); setFiltro('') }}>
+      </>}>
+        <FilterBar onLimpiar={() => { setTexto(''); setFiltro('') }}>
           <div className="relative">
             <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
             <input className={`${CLASE_CAMPO} pl-8`} placeholder="Proveedor o NIT…" value={texto} onChange={(e) => setTexto(e.target.value)} />
           </div>
         </FilterBar>
-      </>}>
         <TableShell>
           <TableHead>
             <th>Proveedor</th><th className="text-center">OC</th>{CRITERIOS.map((c, i) => <th key={c.clave} title={`${c.titulo} (${c.peso * 100}%)`} className="text-center">C{i + 1}</th>)}

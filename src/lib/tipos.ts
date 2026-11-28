@@ -98,6 +98,15 @@ export function estadoSolicitud(s: Pick<Solicitud, 'anulada' | 'etapa'>) {
   return { texto: 'Etapa 3 · Entregada', clase: 'bg-emerald-50 text-emerald-700 border-emerald-200' }
 }
 
+/** Fondo de la fila según la etapa (mismos colores del panel de etapas y del formulario) */
+export function fondoEtapa(s: Pick<Solicitud, 'anulada' | 'etapa'>, i: number) {
+  const base = 'border-t border-white/70 cursor-pointer transition-colors border-l-4'
+  if (s.anulada) return `${base} border-l-slate-300 bg-slate-100 hover:bg-slate-200/70 opacity-60`
+  if (s.etapa === 1) return `${base} border-l-sky-400 ${i % 2 ? 'bg-sky-100/70' : 'bg-sky-50'} hover:bg-sky-200/60`
+  if (s.etapa === 2) return `${base} border-l-violet-400 ${i % 2 ? 'bg-violet-100/70' : 'bg-violet-50'} hover:bg-violet-200/60`
+  return `${base} border-l-emerald-400 ${i % 2 ? 'bg-emerald-100/60' : 'bg-emerald-50/70'} hover:bg-emerald-200/50`
+}
+
 /** Oportunidad frente a la fecha pactada con el solicitante (columna T) */
 export function oportunidad(t: number | null | undefined) {
   if (t === null || t === undefined) return null

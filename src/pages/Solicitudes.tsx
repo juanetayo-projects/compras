@@ -9,9 +9,9 @@ import { MESES, MESES_CORTOS } from '../lib/constantes'
 import { hoyBogota } from '../lib/fechas'
 import { fechaCorta, moneda, puntajeTxt } from '../lib/formato'
 import { exportarExcel, exportarPDF } from '../lib/exportar'
-import { SELECT_SOLICITUD, estadoSolicitud, oportunidad, type Solicitud } from '../lib/tipos'
+import { SELECT_SOLICITUD, estadoSolicitud, fondoEtapa, oportunidad, type Solicitud } from '../lib/tipos'
 import {
-  Badge, Boton, CLASE_CAMPO, ConLateral, ContadorCircular, FilasEstado, FilterBar, PageHeader, Paginador, PanelIndicadores, TableHead, TableShell, filaZebra,
+  Badge, Boton, CLASE_CAMPO, ConLateral, ContadorCircular, FilasEstado, FilterBar, PageHeader, Paginador, PanelIndicadores, TableHead, TableShell,
 } from '../components/ui'
 import SolicitudForm from '../components/SolicitudForm'
 import EvaluacionForm, { type ObjetivoEvaluacion } from '../components/EvaluacionForm'
@@ -129,15 +129,16 @@ export default function Solicitudes() {
           { label: 'Entregadas sin calificar', hint: 'Pendiente calificación del proveedor', value: conteo('sincalificar'), tono: 'teal', icono: Star, onClick: () => alternar('sincalificar'), activo: ind === 'sincalificar' },
           { label: 'Anuladas', value: conteo('anuladas'), tono: 'slate', icono: Ban, onClick: () => alternar('anuladas'), activo: ind === 'anuladas' },
         ]} />
-        <FilterBar vertical onLimpiar={() => { setF(filtrosIniciales); setInd('') }}>
-          <div className="relative">
+      </>}>
+        <FilterBar rejilla="grid grid-cols-2 gap-2 md:grid-cols-4 2xl:grid-cols-8" onLimpiar={() => { setF(filtrosIniciales); setInd('') }}>
+          <div className="relative col-span-2">
             <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
             <input className={`${CLASE_CAMPO} pl-8`} placeholder="OC, solicitud, proveedor, NIT…" value={f.texto} onChange={(e) => setF({ ...f, texto: e.target.value })} />
           </div>
-          <select className={`${CLASE_CAMPO} media`} value={f.anio} onChange={(e) => setF({ ...f, anio: e.target.value })}>
+          <select className={`${CLASE_CAMPO}`} value={f.anio} onChange={(e) => setF({ ...f, anio: e.target.value })}>
             <option value="">Año</option>{anios.map((a) => <option key={a}>{a}</option>)}
           </select>
-          <select className={`${CLASE_CAMPO} media`} value={f.mes} onChange={(e) => setF({ ...f, mes: e.target.value })}>
+          <select className={`${CLASE_CAMPO}`} value={f.mes} onChange={(e) => setF({ ...f, mes: e.target.value })}>
             <option value="">Mes</option>{MESES.map((m, i) => <option key={m} value={i + 1}>{m}</option>)}
           </select>
           <select className={CLASE_CAMPO} value={f.proceso} onChange={(e) => setF({ ...f, proceso: e.target.value })}>
@@ -153,7 +154,6 @@ export default function Solicitudes() {
             <option value="">Proveedor</option>{catalogos.proveedores.map((p) => <option key={p.id} value={p.id}>{p.razon_social}</option>)}
           </select>
         </FilterBar>
-      </>}>
         <TableShell>
           <TableHead>
             <th>Mes</th><th>N° solicitud</th><th>Proceso · categoría</th><th>Gestión</th><th>OC</th><th>Proveedor</th>
@@ -166,7 +166,7 @@ export default function Solicitudes() {
                 const op = oportunidad(s.tiempo_entrega_solicitante)
                 const atrasada = reglas.atrasadas(s)
                 return (
-                  <tr key={s.id} className={`${filaZebra(i, true)} ${s.anulada ? 'opacity-50' : ''}`} onClick={() => setAbierta(s)}>
+                  <tr key={s.id} className={fondoEtapa(s, i)} onClick={() => setAbierta(s)}>
                     <td className="px-3 py-2 text-xs text-slate-500">{MESES_CORTOS[s.mes_entrega - 1]} {s.anio}</td>
                     <td className="px-3 py-2 font-medium text-slate-800">{s.numero_solicitud ?? '—'}</td>
                     <td className="max-w-[220px] px-3 py-2">

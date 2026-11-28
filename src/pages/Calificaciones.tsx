@@ -13,6 +13,7 @@ import {
   Badge, Boton, CLASE_CAMPO, ConLateral, ContadorCircular, FilasEstado, FilterBar, PageHeader, Paginador, PanelIndicadores, TableHead, TableShell, Tabs, filaZebra,
 } from '../components/ui'
 import EvaluacionForm, { type ObjetivoEvaluacion } from '../components/EvaluacionForm'
+import CalificarPorOC from '../components/CalificarPorOC'
 
 type Vista = 'pendientes' | 'registradas'
 const POR_PAGINA = 50
@@ -27,6 +28,7 @@ export default function Calificaciones() {
   const [evals, setEvals] = useState<Evaluacion[]>([])
   const [cargando, setCargando] = useState(true)
   const [objetivo, setObjetivo] = useState<ObjetivoEvaluacion | null>(null)
+  const [porOC, setPorOC] = useState(false)
   const [f, setF] = useState({ texto: '', anio: '', semestre: '', categoria: '' })
   const [pagina, setPagina] = useState(1)
 
@@ -82,7 +84,7 @@ export default function Calificaciones() {
             evalsFiltradas.map((e) => ({ ...e, nit: e.proveedor?.nit, proveedor: e.proveedor?.razon_social, fa: fechaCorta(e.fecha_acuerdo), fr: fechaCorta(e.fecha_recibido), cat: categoriaDe(e.puntaje) })))}>
             <FileSpreadsheet size={15} /> Excel
           </Boton>
-          {puedeCalificar && <Boton onClick={() => setObjetivo({ tipo: 'manual' })}><Plus size={15} /> Calificación manual</Boton>}
+          {puedeCalificar && <Boton onClick={() => setPorOC(true)}><Plus size={15} /> Calificar por N° de OC</Boton>}
         </>} />
 
       <Tabs value={vista} onChange={setVista} tabs={[
@@ -98,20 +100,20 @@ export default function Calificaciones() {
           { label: 'No cumple', hint: '1,00 – 1,99', value: porCat('No cumple'), tono: 'red', icono: XCircle, onClick: () => { setVista('registradas'); setF({ ...f, categoria: f.categoria === 'No cumple' ? '' : 'No cumple' }) }, activo: f.categoria === 'No cumple' },
           { label: 'Pendientes de calificar', value: pendientes.length, tono: 'teal', icono: ClipboardCheck, onClick: () => setVista('pendientes'), activo: vista === 'pendientes' },
         ]} />
-        <FilterBar vertical onLimpiar={() => setF({ texto: '', anio: '', semestre: '', categoria: '' })}>
+        {!puedeCalificar && <p className="rounded-xl bg-amber-50 p-3 text-xs text-amber-800">Solo el coordinador de compras o el administrador pueden registrar calificaciones.</p>}
+      </>}>
+        <FilterBar onLimpiar={() => setF({ texto: '', anio: '', semestre: '', categoria: '' })}>
           <div className="relative">
             <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
             <input className={`${CLASE_CAMPO} pl-8`} placeholder="OC, proveedor, NIT, factura…" value={f.texto} onChange={(e) => setF({ ...f, texto: e.target.value })} />
           </div>
-          <select className={`${CLASE_CAMPO} media`} value={f.anio} onChange={(e) => setF({ ...f, anio: e.target.value })}>
+          <select className={`${CLASE_CAMPO}`} value={f.anio} onChange={(e) => setF({ ...f, anio: e.target.value })}>
             <option value="">Año</option>{anios.map((a) => <option key={a}>{a}</option>)}
           </select>
-          <select className={`${CLASE_CAMPO} media`} value={f.semestre} onChange={(e) => setF({ ...f, semestre: e.target.value })}>
+          <select className={`${CLASE_CAMPO}`} value={f.semestre} onChange={(e) => setF({ ...f, semestre: e.target.value })}>
             <option value="">Semestre</option><option value="1">I (ene–jun)</option><option value="2">II (jul–dic)</option>
           </select>
         </FilterBar>
-        {!puedeCalificar && <p className="rounded-xl bg-amber-50 p-3 text-xs text-amber-800">Solo el coordinador de compras o el administrador pueden registrar calificaciones.</p>}
-      </>}>
         {vista === 'pendientes' ? (
           <>
             <TableShell>
@@ -170,6 +172,7 @@ export default function Calificaciones() {
         )}
       </ConLateral>
 
+      <CalificarPorOC open={porOC} onClose={() => setPorOC(false)} onElegir={(o) => { setPorOC(false); setObjetivo(o) }} />
       <EvaluacionForm objetivo={objetivo} proveedores={catalogos.proveedores} onClose={() => setObjetivo(null)} onGuardado={() => { setObjetivo(null); cargar() }} />
     </div>
   )

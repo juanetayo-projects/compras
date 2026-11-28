@@ -174,7 +174,7 @@ export function PanelIndicadores({ titulo, accion, items }: { titulo: string; ac
 }
 
 // --- Barra de filtros ---
-export function FilterBar({ children, onLimpiar, vertical = false }: { children: ReactNode; onLimpiar?: () => void; vertical?: boolean }) {
+export function FilterBar({ children, onLimpiar, vertical = false, rejilla }: { children: ReactNode; onLimpiar?: () => void; vertical?: boolean; rejilla?: string }) {
   return (
     <div className={vertical ? 'rounded-2xl bg-white p-4 shadow-neu-sm' : 'mb-4 rounded-2xl bg-white p-4 shadow-neu'}>
       <div className="mb-3 flex items-center justify-between">
@@ -185,7 +185,7 @@ export function FilterBar({ children, onLimpiar, vertical = false }: { children:
           </button>
         )}
       </div>
-      <div className={vertical ? 'filtros-columna' : 'filtros-linea'}>{children}</div>
+      <div className={rejilla ?? (vertical ? 'filtros-columna' : 'filtros-linea')}>{children}</div>
     </div>
   )
 }

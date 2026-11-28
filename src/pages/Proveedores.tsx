@@ -102,13 +102,13 @@ export default function Proveedores() {
           { label: 'Con calificaciones', value: n('calificados'), tono: 'teal', icono: Star, onClick: () => alternar('calificados'), activo: filtro === 'calificados' },
           { label: 'Inactivos', value: n('inactivos'), tono: 'slate', icono: Building2, onClick: () => alternar('inactivos'), activo: filtro === 'inactivos' },
         ]} />
-        <FilterBar vertical onLimpiar={() => { setTexto(''); setFiltro('') }}>
+      </>}>
+        <FilterBar onLimpiar={() => { setTexto(''); setFiltro('') }}>
           <div className="relative">
             <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
             <input className={`${CLASE_CAMPO} pl-8`} placeholder="Razón social, NIT, correo…" value={texto} onChange={(e) => setTexto(e.target.value)} />
           </div>
         </FilterBar>
-      </>}>
         <TableShell>
           <TableHead><th>NIT</th><th>Razón social</th><th>Correo</th><th>Contacto</th><th>Teléfono</th><th className="text-center">Última calificación</th><th>Estado</th></TableHead>
           <tbody>

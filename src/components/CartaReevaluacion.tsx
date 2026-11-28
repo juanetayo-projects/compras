@@ -4,7 +4,7 @@ import { supabase } from '../lib/supabase'
 import { useAlert } from '../lib/alerts'
 import { ACCION_CATEGORIA, COLOR_CATEGORIA, CRITERIOS, type Categoria } from '../lib/constantes'
 import { puntajeTxt } from '../lib/formato'
-import { TEXTO_SALUDO, cartaBase64, descargarCarta, textoResultado, type DatosCarta } from '../lib/carta'
+import { TEXTO_SALUDO, cartaBase64, descargarCarta, ponderado, textoResultado, type DatosCarta } from '../lib/carta'
 import type { Consolidado, Reevaluacion } from '../lib/tipos'
 import type { Proveedor } from '../hooks/useCatalogos'
 import { Badge, Boton, CLASE_CAMPO, Campo, Modal } from './ui'
@@ -138,14 +138,15 @@ export default function CartaReevaluacion({ fila, anio, semestre, puedeEditar, o
           <p className="mb-4 whitespace-pre-line text-justify">{TEXTO_SALUDO(datos)}</p>
           <div className="mb-1 bg-brand py-1 text-center text-xs font-bold text-white">REEVALUACIÓN</div>
           <table className="mb-3 w-full border border-slate-300 text-xs">
-            <thead className="bg-brand-50"><tr><th className="px-2 py-1">N°</th><th className="px-2 py-1 text-left">Criterios</th><th className="px-2 py-1">Resultado</th><th className="px-2 py-1">Peso</th></tr></thead>
+            <thead className="bg-brand-50"><tr><th className="px-2 py-1">N°</th><th className="px-2 py-1 text-left">Criterios</th><th className="px-2 py-1">Promedio (1-3)</th><th className="px-2 py-1">Peso</th><th className="px-2 py-1">Resultado</th></tr></thead>
             <tbody>
               {CRITERIOS.map((c, i) => (
                 <tr key={c.clave} className="border-t border-slate-200"><td className="px-2 py-1 text-center">{i + 1}</td><td className="px-2 py-1">{c.titulo}</td>
-                  <td className="px-2 py-1 text-center font-semibold tabular-nums">{puntajeTxt(datos.criterios[i])}</td><td className="px-2 py-1 text-center">{c.peso * 100} %</td></tr>
+                  <td className="px-2 py-1 text-center tabular-nums">{puntajeTxt(datos.criterios[i])}</td><td className="px-2 py-1 text-center">{c.peso * 100} %</td>
+                  <td className="px-2 py-1 text-center font-semibold tabular-nums">{puntajeTxt(ponderado(datos.criterios[i], c.peso))}</td></tr>
               ))}
-              <tr className="border-t-2 border-slate-300 bg-brand-50 font-bold"><td colSpan={2} className="px-2 py-1.5">CALIFICACIÓN PROVEEDOR</td>
-                <td className="px-2 py-1.5 text-center text-base text-brand">{puntajeTxt(cons.puntaje)}</td><td className="px-2 py-1.5 text-center">100 %</td></tr>
+              <tr className="border-t-2 border-slate-300 bg-brand-50 font-bold"><td colSpan={3} className="px-2 py-1.5">CALIFICACIÓN PROVEEDOR</td>
+                <td className="px-2 py-1.5 text-center">100 %</td><td className="px-2 py-1.5 text-center text-base text-brand">{puntajeTxt(cons.puntaje)}</td></tr>
             </tbody>
           </table>
           <p className="mb-2 text-justify">{textoResultado(datos)}</p>

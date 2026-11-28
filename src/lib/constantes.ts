@@ -89,6 +89,13 @@ export const COLOR_CATEGORIA: Record<Categoria, { badge: string; hex: string }> 
   'No cumple': { badge: 'bg-rose-50 text-rose-700 border-rose-200', hex: '#E11D48' },
 }
 
+/** Colores del cuadro "Categoría del proveedor" del formato F-012 / F-014 (Excel) */
+export const RANGOS_CATEGORIA: { categoria: Categoria; rango: string; fondo: string; texto: string }[] = [
+  { categoria: 'Cumple', rango: '2,50 – 3,00', fondo: '#00B050', texto: '#000000' },
+  { categoria: 'Debe mejorar', rango: '2,00 – 2,49', fondo: '#FFFF00', texto: '#000000' },
+  { categoria: 'No cumple', rango: '1,00 – 1,99', fondo: '#FF0000', texto: '#000000' },
+]
+
 export function puntajeDe(c: Partial<Record<ClaveCriterio, number | null>>): number | null {
   let total = 0
   for (const k of CRITERIOS) {

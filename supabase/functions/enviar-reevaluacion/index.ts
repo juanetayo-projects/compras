@@ -18,7 +18,9 @@ const LOGO_URL = 'https://juanetayo-projects.github.io/compras/images/logo_cacsb
 const REMITENTE = 'Compras CAC Santa Bárbara <notificaciones@cacsantabarbara.co>'
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!))
-const COLOR: Record<string, string> = { Cumple: '#059669', 'Debe mejorar': '#D97706', 'No cumple': '#E11D48' }
+// Colores del cuadro "Categoría del proveedor" del formato F-012 / F-014 (Excel)
+const COLOR: Record<string, string> = { Cumple: '#00B050', 'Debe mejorar': '#FFFF00', 'No cumple': '#FF0000' }
+const RANGOS: [string, string][] = [['Cumple', '2,50 – 3,00'], ['Debe mejorar', '2,00 – 2,49'], ['No cumple', '1,00 – 1,99']]
 const ACCION: Record<string, string> = { Cumple: 'Cumple satisfactoriamente', 'Debe mejorar': 'Emitir plan de mejora', 'No cumple': 'Proveedor de riesgo: emitir plan de mejora' }
 const CRITERIOS: [string, number][] = [
   ['Cantidades y referencias entregadas', 0.2], ['Tiempo de entrega o prestación del servicio', 0.3],
@@ -103,7 +105,7 @@ Deno.serve(async (req) => {
       ${kpi('Calificación', puntaje, 'sobre 3,00')}
       <td width="34%" style="padding:14px 8px;text-align:center;border-right:1px solid #E2E8F0;background:${fondo[reev.categoria] ?? '#fff'}">
         <div style="font-size:10px;letter-spacing:.06em;color:#64748B;text-transform:uppercase">Categoría</div>
-        <div style="display:inline-block;margin-top:8px;padding:5px 16px;border-radius:99px;background:${color};color:#fff;font-size:14px;font-weight:700">${esc(reev.categoria ?? '')}</div>
+        <div style="display:inline-block;margin-top:8px;padding:5px 16px;border-radius:99px;background:${color};color:#000;font-size:14px;font-weight:700;border:1px solid rgba(0,0,0,.15)">${esc(reev.categoria ?? '')}</div>
         <div style="font-size:11px;color:#64748B;margin-top:6px">${esc(ACCION[reev.categoria] ?? '')}</div></td>
       ${kpi('OC evaluadas', String(reev.n_evaluaciones), 'en el semestre', false)}
     </tr></table></td></tr>
@@ -117,7 +119,11 @@ Deno.serve(async (req) => {
       <tr style="background:#EAF0FA"><td colspan="3" style="padding:10px;font-size:13px;font-weight:700;color:#0D2D6B">CALIFICACIÓN DEL PROVEEDOR</td>
         <td style="padding:10px;text-align:center;font-size:12px;font-weight:700">100%</td><td style="padding:10px;text-align:center;font-size:16px;font-weight:700;color:#0D2D6B">${puntaje}</td></tr>
     </table>
-    <div style="font-size:11px;color:#94A3B8;margin-top:6px">Rangos: 2,50 – 3,00 Cumple · 2,00 – 2,49 Debe mejorar · 1,00 – 1,99 No cumple</div></td></tr>
+    <table align="center" cellpadding="0" cellspacing="0" style="margin-top:14px;border-collapse:collapse;width:300px;font-size:12px">
+      <tr><td colspan="2" style="background:#0D2D6B;color:#fff;font-weight:700;text-align:center;padding:6px;border:1px solid #475569">Categoría del proveedor</td></tr>
+      ${RANGOS.map(([c, r]) => `<tr><td style="padding:5px 8px;text-align:center;font-weight:700;border:1px solid #475569;color:#0F172A${c === reev.categoria ? ';text-decoration:underline' : ''}">${c}</td>
+        <td style="padding:5px 8px;text-align:center;width:110px;border:1px solid #475569;background:${COLOR[c]};color:#000;font-weight:${c === reev.categoria ? 700 : 400}">${r}</td></tr>`).join('')}
+    </table></td></tr>
   <tr><td style="padding:16px 28px 0;font-size:14px;line-height:1.65">
     <p style="margin:0">${esc(String(textoResultado ?? ''))}</p>
     ${reev.plan_mejora ? `<div style="margin-top:14px;background:#FFFBEB;border:1px solid #FDE68A;border-left:4px solid #D97706;border-radius:10px;padding:12px 14px"><div style="font-size:12px;font-weight:700;color:#92400E;text-transform:uppercase">Plan de mejora</div><div style="font-size:13px;color:#78350F;margin-top:4px;white-space:pre-line">${esc(reev.plan_mejora)}</div></div>` : ''}

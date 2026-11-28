@@ -1,5 +1,5 @@
 // Carta RED-GCS-F-014 "Resultado reevaluación del proveedor" → PDF (pdfmake)
-import { ACCION_CATEGORIA, CRITERIOS, categoriaDe, type Categoria } from './constantes'
+import { ACCION_CATEGORIA, CRITERIOS, RANGOS_CATEGORIA, categoriaDe, type Categoria } from './constantes'
 import { puntajeTxt } from './formato'
 
 export type DatosCarta = {
@@ -98,9 +98,10 @@ async function definicion(d: DatosCarta): Promise<any> {
             widths: ['*', 90],
             body: [
               [{ text: 'Categoría del proveedor', colSpan: 2, bold: true, color: 'white', fillColor: AZUL, alignment: 'center', fontSize: 9, margin: [0, 3, 0, 3] }, {}],
-              [celda('Cumple'), celda('2,50 – 3,00', { alignment: 'center' })],
-              [celda('Debe mejorar'), celda('2,00 – 2,49', { alignment: 'center' })],
-              [celda('No cumple'), celda('1,00 – 1,99', { alignment: 'center' })],
+              ...RANGOS_CATEGORIA.map((r) => [
+                celda(r.categoria, { bold: true, alignment: 'center' }),
+                celda(r.rango, { alignment: 'center', fillColor: r.fondo, color: r.texto, bold: cat === r.categoria }),
+              ]),
             ],
           },
           layout: { hLineColor: BORDE, vLineColor: BORDE },

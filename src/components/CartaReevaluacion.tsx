@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Download, Save, Send, MailX, History } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { useAlert } from '../lib/alerts'
-import { ACCION_CATEGORIA, COLOR_CATEGORIA, CRITERIOS, type Categoria } from '../lib/constantes'
+import { ACCION_CATEGORIA, COLOR_CATEGORIA, CRITERIOS, RANGOS_CATEGORIA, type Categoria } from '../lib/constantes'
 import { puntajeTxt } from '../lib/formato'
 import { TEXTO_SALUDO, cartaBase64, descargarCarta, ponderado, textoResultado, type DatosCarta } from '../lib/carta'
 import type { Consolidado, Reevaluacion } from '../lib/tipos'
@@ -136,6 +136,17 @@ export default function CartaReevaluacion({ fila, anio, semestre, puedeEditar, o
             </tbody>
           </table>
           <p className="mb-4 whitespace-pre-line text-justify">{TEXTO_SALUDO(datos)}</p>
+          <table className="mx-auto mb-4 w-80 border border-slate-400 text-xs">
+            <thead><tr><th colSpan={2} className="bg-brand py-1 text-center font-bold text-white">Categoría del proveedor</th></tr></thead>
+            <tbody>
+              {RANGOS_CATEGORIA.map((r) => (
+                <tr key={r.categoria} className="border-t border-slate-400">
+                  <td className={`px-2 py-1 text-center font-bold ${r.categoria === cat ? 'underline' : ''}`}>{r.categoria}</td>
+                  <td className="w-28 border-l border-slate-400 px-2 py-1 text-center tabular-nums" style={{ background: r.fondo, color: r.texto, fontWeight: r.categoria === cat ? 700 : 400 }}>{r.rango}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
           <div className="mb-1 bg-brand py-1 text-center text-xs font-bold text-white">REEVALUACIÓN</div>
           <table className="mb-3 w-full border border-slate-300 text-xs">
             <thead className="bg-brand-50"><tr><th className="px-2 py-1">N°</th><th className="px-2 py-1 text-left">Criterios</th><th className="px-2 py-1">Promedio (1-3)</th><th className="px-2 py-1">Peso</th><th className="px-2 py-1">Resultado</th></tr></thead>

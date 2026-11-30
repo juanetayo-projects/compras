@@ -407,3 +407,16 @@ export const tooltipOscuro = {
   labelStyle: { color: '#EAF0FA', fontWeight: 600 },
   cursor: { fill: 'rgba(13,45,107,0.06)' },
 }
+
+/** Campo de dinero en pesos colombianos: muestra "$ 14.418.213" y entrega solo los dígitos */
+export function CampoMoneda({ value, onChange, disabled, placeholder = '$ 0' }: { value: string; onChange: (digitos: string) => void; disabled?: boolean; placeholder?: string }) {
+  const digitos = value.split('.')[0].replace(/\D/g, '')
+  const visible = digitos ? `$ ${Number(digitos).toLocaleString('es-CO', { maximumFractionDigits: 0 })}` : ''
+  return (
+    <div className="relative">
+      <input inputMode="numeric" className={`${CLASE_CAMPO} pr-12 text-right tabular-nums`} value={visible} placeholder={placeholder} disabled={disabled}
+        onChange={(e) => onChange(e.target.value.replace(/\D/g, '').replace(/^0+(?=\d)/, ''))} />
+      <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[11px] font-semibold text-slate-400">COP</span>
+    </div>
+  )
+}

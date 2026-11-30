@@ -9,7 +9,7 @@ import { hoyBogota, sumarDiasISO } from '../lib/fechas'
 import { diasEntre, fechaCorta, moneda, textoDias } from '../lib/formato'
 import { SELECT_SOLICITUD, oportunidad, type Solicitud } from '../lib/tipos'
 import type { Catalogos } from '../hooks/useCatalogos'
-import { Boton, Badge, CLASE_CAMPO, Calculado, Campo, Modal, SelectBuscable } from './ui'
+import { Boton, Badge, CLASE_CAMPO, Calculado, Campo, CampoMoneda, Modal, SelectBuscable } from './ui'
 import ProveedorRapido from './ProveedorRapido'
 
 type Form = {
@@ -36,7 +36,7 @@ const deSolicitud = (s: Solicitud): Form => ({
   anio: String(s.anio), mes_entrega: String(s.mes_entrega), empresa: s.empresa, sede: s.sede, proceso: s.proceso, categoria: s.categoria,
   numero_solicitud: s.numero_solicitud ?? '', tipo_gestion: s.tipo_gestion, tiempo_esperado_dias: String(s.tiempo_esperado_dias),
   fecha_solicitud: s.fecha_solicitud ?? '', fecha_pactada_solicitante: s.fecha_pactada_solicitante ?? '', numero_oc: s.numero_oc ?? '',
-  valor_compra: s.valor_compra === null ? '' : String(s.valor_compra), proveedor_id: s.proveedor_id ? String(s.proveedor_id) : '',
+  valor_compra: s.valor_compra === null ? '' : String(Math.round(Number(s.valor_compra))), proveedor_id: s.proveedor_id ? String(s.proveedor_id) : '',
   fecha_envio_oc: s.fecha_envio_oc ?? '', fecha_entrega_acordada_proveedor: s.fecha_entrega_acordada_proveedor ?? '',
   fecha_entrega_servicio: s.fecha_entrega_servicio ?? '', oportunidad_observaciones: s.oportunidad_observaciones ?? '',
   resumen_contenido: s.resumen_contenido ?? '', observaciones: s.observaciones ?? '', factura: s.factura ?? '', prioridad: s.prioridad ?? '', anulada: s.anulada,
@@ -226,7 +226,7 @@ export default function SolicitudForm({ solicitud, catalogos, onClose, onGuardad
           <Campo etiqueta="Fecha de solicitud de la compra"><input type="date" className={CLASE_CAMPO} value={f.fecha_solicitud} onChange={(e) => cambiarFechaSolicitud(e.target.value)} /></Campo>
           <Campo etiqueta="Fecha pactada con el solicitante"><input type="date" className={CLASE_CAMPO} value={f.fecha_pactada_solicitante} onChange={(e) => set('fecha_pactada_solicitante', e.target.value)} /></Campo>
           <Campo etiqueta="N° orden de compra" requerido><input className={CLASE_CAMPO} value={f.numero_oc} onChange={(e) => set('numero_oc', e.target.value)} /></Campo>
-          <Campo etiqueta="Valor de la compra ($)"><input type="number" min={0} step="any" className={CLASE_CAMPO} value={f.valor_compra} onChange={(e) => set('valor_compra', e.target.value)} /></Campo>
+          <Campo etiqueta="Valor de la compra (pesos COP)"><CampoMoneda value={f.valor_compra} onChange={(v) => set('valor_compra', v)} /></Campo>
           <div className="sm:col-span-2">
             <span className="mb-1 flex items-center justify-between text-xs font-semibold text-slate-600">
               <span>Proveedor (NIT · razón social) <span className="text-rose-500">*</span></span>

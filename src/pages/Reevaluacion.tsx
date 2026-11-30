@@ -14,6 +14,7 @@ import {
   Badge, Boton, CLASE_CAMPO, ConLateral, ContadorCircular, FilasEstado, FilterBar, PageHeader, PanelIndicadores, Segmentado, TableHead, TableShell, filaZebra,
 } from '../components/ui'
 import CartaReevaluacion, { type FilaReev } from '../components/CartaReevaluacion'
+import OcDelSemestre from '../components/OcDelSemestre'
 
 export default function Reevaluacion() {
   const { proveedores } = useCatalogos()
@@ -29,6 +30,7 @@ export default function Reevaluacion() {
   const [filtro, setFiltro] = useState<'' | 'Cumple' | 'Debe mejorar' | 'No cumple' | 'enviadas' | 'pendientes' | 'sincorreo'>('')
   const [texto, setTexto] = useState('')
   const [abierta, setAbierta] = useState<FilaReev | null>(null)
+  const [verOc, setVerOc] = useState<FilaReev | null>(null)
 
   useEffect(() => {
     supabase.from('v_consolidado_semestral').select('anio, semestre').then(({ data }) => {
@@ -126,7 +128,10 @@ export default function Reevaluacion() {
                     <div className="flex items-center gap-2"><Building2 size={14} className="shrink-0 text-slate-400" /><span className="truncate font-medium text-slate-800">{f.proveedor?.razon_social}</span></div>
                     <div className="pl-6 text-xs text-slate-400">NIT {f.proveedor?.nit}{f.proveedor?.correo ? ` · ${f.proveedor.correo}` : ' · sin correo'}</div>
                   </td>
-                  <td className="px-3 py-2 text-center tabular-nums">{f.cons.n_evaluaciones}</td>
+                  <td className="px-3 py-2 text-center">
+                    <button onClick={(e) => { e.stopPropagation(); setVerOc(f) }} title="Ver las OC calificadas en el semestre"
+                      className="min-w-[36px] rounded-lg bg-brand-50 px-2 py-0.5 font-semibold tabular-nums text-brand underline decoration-dotted underline-offset-2 transition hover:bg-brand hover:text-white">{f.cons.n_evaluaciones}</button>
+                  </td>
                   {CRITERIOS.map((c) => {
                     const v = Number(f.cons[c.corto])
                     return <td key={c.clave} className={`px-2 py-2 text-center text-xs tabular-nums ${v >= 2.5 ? 'text-emerald-700' : v >= 2 ? 'text-amber-600' : 'font-semibold text-rose-600'}`}>{puntajeTxt(v)}</td>
@@ -144,6 +149,7 @@ export default function Reevaluacion() {
         </TableShell>
       </ConLateral>
 
+      <OcDelSemestre fila={verOc} anio={anio} semestre={semestre} onClose={() => setVerOc(null)} onVerCarta={(f) => { setVerOc(null); setAbierta(f) }} />
       <CartaReevaluacion fila={abierta} anio={anio} semestre={semestre} puedeEditar={esCoordinador(perfil)}
         onClose={() => setAbierta(null)} onCambio={() => cargar()} />
     </div>

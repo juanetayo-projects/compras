@@ -1,20 +1,24 @@
 import { useEffect, useMemo, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router-dom'
 import { Bar, BarChart, CartesianGrid, Cell, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis, LabelList } from 'recharts'
-import { ClipboardList, Wallet, Clock3, Timer, Star, AlarmClock, Truck, PackageCheck, CheckCircle2, ArrowRight, Plus } from 'lucide-react'
+import { ClipboardList, Wallet, Clock3, Timer, Star, AlarmClock, Truck, PackageCheck, CheckCircle2, ArrowRight, Plus, CalendarClock } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { leerTodo } from '../hooks/useCatalogos'
 import { useAlert } from '../lib/alerts'
 import { COLOR_CATEGORIA, MESES, MESES_CORTOS, categoriaDe } from '../lib/constantes'
-import { hoyBogota } from '../lib/fechas'
+import { hoyBogota, sumarDiasISO } from '../lib/fechas'
 import { diasEntre, fechaCorta, moneda, monedaCorta, puntajeTxt } from '../lib/formato'
-import { BarraApilada, Boton, Card, CLASE_CAMPO, FilterBar, MetricCard, PageHeader, Segmentado, TarjetaKpi, tooltipOscuro } from '../components/ui'
+import { BarraApilada, Badge, Boton, Card, CLASE_CAMPO, FilterBar, MetricCard, Modal, PageHeader, Segmentado, TarjetaKpi, tooltipOscuro } from '../components/ui'
+import { estadoSolicitud } from '../lib/tipos'
 
 type S = {
   id: number; anio: number; mes_entrega: number; proceso: string; categoria: string; tipo_gestion: string; numero_oc: string | null; valor_compra: number | null
   etapa: number; anulada: boolean; tiempo_tramite_dias: number | null; tiempo_entrega_solicitante: number | null; dias_retraso_proveedor: number | null
   fecha_entrega_acordada_proveedor: string | null; fecha_entrega_servicio: string | null; proveedor: { razon_social: string } | null
+  numero_solicitud: string | null; fecha_envio_oc: string | null
 }
+type Celda = { n: number; oc: number; valor: number; op: number | null; filas: S[] }
 type E = { proveedor_id: number; fecha_recibido: string | null; puntaje: number | null; proveedor: { razon_social: string } | null }
 
 const ACENTO = '#009688'
@@ -33,10 +37,12 @@ export default function Dashboard() {
   const [proceso, setProceso] = useState('')
   const [categoria, setCategoria] = useState('')
   const [metrica, setMetrica] = useState<'n' | 'op'>('n')
+  const [tip, setTip] = useState<{ x: number; y: number; mes: number; c: Celda } | null>(null)
+  const [detalle, setDetalle] = useState<{ proceso: string; mes: number; filas: S[] } | null>(null)
 
   useEffect(() => {
     Promise.all([
-      leerTodo<S>((a, b) => supabase.from('solicitudes').select('id, anio, mes_entrega, proceso, categoria, tipo_gestion, numero_oc, valor_compra, etapa, anulada, tiempo_tramite_dias, tiempo_entrega_solicitante, dias_retraso_proveedor, fecha_entrega_acordada_proveedor, fecha_entrega_servicio, proveedor:proveedores(razon_social)').range(a, b)),
+      leerTodo<S>((a, b) => supabase.from('solicitudes').select('id, anio, mes_entrega, proceso, categoria, tipo_gestion, numero_oc, numero_solicitud, fecha_envio_oc, valor_compra, etapa, anulada, tiempo_tramite_dias, tiempo_entrega_solicitante, dias_retraso_proveedor, fecha_entrega_acordada_proveedor, fecha_entrega_servicio, proveedor:proveedores(razon_social)').range(a, b)),
       leerTodo<E>((a, b) => supabase.from('evaluaciones').select('proveedor_id, fecha_recibido, puntaje, proveedor:proveedores(razon_social)').range(a, b)),
     ]).then(([s, e]) => { setSol(s); setEva(e) })
       .catch((err) => notify(`No se pudo cargar el dashboard: ${(err as Error).message}`, 'error'))
@@ -112,16 +118,25 @@ export default function Dashboard() {
     const celdas = top.map(({ p }) => meses.map((m) => {
       const l = actual.filter((s) => s.proceso === p && s.mes_entrega === m)
       const conT = l.filter((s) => s.etapa === 3 && s.tiempo_entrega_solicitante !== null)
-      return { n: l.length, op: pct(conT.filter((s) => (s.tiempo_entrega_solicitante ?? 0) <= 0).length, conT.length) }
+      const celda: Celda = {
+        n: l.length, oc: new Set(l.map((s) => s.numero_oc).filter(Boolean)).size, valor: l.reduce((a, s) => a + (s.valor_compra ?? 0), 0),
+        op: pct(conT.filter((s) => (s.tiempo_entrega_solicitante ?? 0) <= 0).length, conT.length), filas: l,
+      }
+      return celda
     }))
     const max = Math.max(1, ...celdas.flat().map((c) => c.n))
     return { top, meses, celdas, max }
   }, [actual]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const atrasadas = actual.filter((s) => s.etapa === 2 && s.fecha_entrega_acordada_proveedor && s.fecha_entrega_acordada_proveedor < hoy)
+  // Tablas operativas: todas las OC pendientes de entrega (Etapa 2), con los filtros de proceso y categoría
+  const pendientes = sol.filter((s) => !s.anulada && s.etapa === 2 && s.fecha_entrega_acordada_proveedor && (!proceso || s.proceso === proceso) && (!categoria || s.categoria === categoria))
+  const atrasadas = pendientes.filter((s) => s.fecha_entrega_acordada_proveedor! < hoy)
     .map((s) => ({ ...s, dias: diasEntre(s.fecha_entrega_acordada_proveedor, hoy) ?? 0 })).sort((a, b) => b.dias - a.dias)
+  const limite30 = sumarDiasISO(hoy, 30)
+  const proximas = pendientes.filter((s) => s.fecha_entrega_acordada_proveedor! >= hoy && s.fecha_entrega_acordada_proveedor! <= limite30)
+    .map((s) => ({ ...s, dias: diasEntre(hoy, s.fecha_entrega_acordada_proveedor) ?? 0 })).sort((a, b) => a.dias - b.dias)
 
-  const colorCelda = (c: { n: number; op: number | null }) => {
+  const colorCelda = (c: Celda) => {
     if (!c.n) return { background: '#F1F5F9', color: '#94A3B8' }
     if (metrica === 'n') {
       const a = 0.15 + (c.n / calor.max) * 0.85
@@ -238,9 +253,12 @@ export default function Dashboard() {
                   <tr key={p}>
                     <td className="max-w-[200px] truncate pr-2 text-slate-600" title={p}>{p}</td>
                     {calor.celdas[i].map((c, j) => (
-                      <td key={j} title={`${p} · ${MESES[calor.meses[j] - 1]}: ${c.n} solicitudes${c.op !== null ? ` · ${c.op}% a tiempo` : ''}`}
+                      <td key={j}
+                        onMouseEnter={(e) => { if (!c.n) return; const r = e.currentTarget.getBoundingClientRect(); setTip({ x: r.left + r.width / 2, y: r.top, mes: calor.meses[j], c }) }}
+                        onMouseLeave={() => setTip(null)}
+                        onClick={() => { if (c.n) { setTip(null); setDetalle({ proceso: p, mes: calor.meses[j], filas: c.filas }) } }}
                         style={{ ...colorCelda(c), animationDelay: `${(i * calor.meses.length + j) * 8}ms` }}
-                        className="mc-celda h-8 min-w-[38px] rounded-md text-center font-semibold tabular-nums transition hover:ring-2 hover:ring-brand/40">
+                        className={`mc-celda h-8 min-w-[38px] rounded-md text-center font-semibold tabular-nums transition ${c.n ? 'cursor-pointer hover:ring-2 hover:ring-brand/50' : ''}`}>
                         {c.n ? (metrica === 'n' ? c.n : c.op === null ? '·' : `${Math.round(c.op)}`) : ''}
                       </td>
                     ))}
@@ -249,6 +267,7 @@ export default function Dashboard() {
               </tbody>
             </table>
             {!calor.top.length && <p className="py-6 text-center text-xs text-slate-400">Sin solicitudes en el periodo</p>}
+            {calor.top.length > 0 && <p className="mt-1 text-[11px] text-slate-400">Pase el cursor por una celda para ver OC y valor; haga clic para ver el detalle de las órdenes de compra.</p>}
           </div>
         </Card>
         <Card hover={false} className="p-5">
@@ -269,33 +288,104 @@ export default function Dashboard() {
         </Card>
       </div>
 
-      {/* Fila 5: OCs con fecha acordada vencida */}
-      <Card hover={false} className="p-5">
-        <header className="mb-3 flex items-center justify-between">
-          <h3 className="flex items-center gap-2 text-sm font-semibold text-slate-800"><AlarmClock size={16} className="text-rose-500" /> Órdenes de compra con entrega vencida</h3>
-          <span className="text-xs text-slate-500">{atrasadas.length} pendientes</span>
-        </header>
-        {atrasadas.length ? (
-          <div className="overflow-x-auto rounded-xl border border-slate-200">
-            <table className="w-full text-sm">
-              <thead className="bg-brand text-[11px] uppercase tracking-wide text-white"><tr className="[&>th]:px-3 [&>th]:py-2 [&>th]:text-left"><th>OC</th><th>Proveedor</th><th>Proceso</th><th>Tipo</th><th>Fecha acordada</th><th>Vencida hace</th></tr></thead>
-              <tbody>
-                {atrasadas.slice(0, 10).map((s, i) => (
-                  <tr key={s.id} className={`border-t border-slate-100 ${i % 2 ? 'bg-[#F4F7FC]' : ''}`}>
-                    <td className="px-3 py-1.5 font-mono text-xs">{s.numero_oc}</td>
-                    <td className="px-3 py-1.5">{s.proveedor?.razon_social}</td>
-                    <td className="px-3 py-1.5 text-xs text-slate-600">{s.proceso}</td>
-                    <td className="px-3 py-1.5 text-xs">{s.tipo_gestion}</td>
-                    <td className="px-3 py-1.5 text-xs">{fechaCorta(s.fecha_entrega_acordada_proveedor)}</td>
-                    <td className="px-3 py-1.5"><span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${s.dias > 15 ? 'bg-rose-50 text-rose-700' : 'bg-amber-50 text-amber-700'}`}>{s.dias} días</span></td>
-                  </tr>
+      {/* Fila 5: OC vencidas y próximas a entregar */}
+      <div className="grid gap-4 xl:grid-cols-2">
+        <TablaPendientes titulo="Órdenes de compra con entrega vencida" icono={<AlarmClock size={16} className="text-rose-500" />}
+          filas={atrasadas} columnaDias="Vencida hace" vacio="Ninguna orden de compra con la fecha de entrega vencida"
+          insignia={(d) => <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${d > 15 ? 'bg-rose-50 text-rose-700' : 'bg-amber-50 text-amber-700'}`}>{d} días</span>} />
+        <TablaPendientes titulo="Órdenes de compra próximas a entregar (30 días)" icono={<CalendarClock size={16} className="text-acento" />}
+          filas={proximas} columnaDias="Entrega en" vacio="No hay entregas programadas en los próximos 30 días"
+          insignia={(d) => <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${d === 0 ? 'bg-amber-50 text-amber-700' : d <= 7 ? 'bg-sky-50 text-sky-700' : 'bg-emerald-50 text-emerald-700'}`}>{d === 0 ? 'Hoy' : `${d} ${d === 1 ? 'día' : 'días'}`}</span>} />
+      </div>
+      <div className="flex items-center justify-center gap-1.5 text-[11px] text-slate-400"><Clock3 size={12} /> Datos en línea desde Supabase · OC pendientes de todas las fechas con los filtros de proceso y categoría · {new Date().toLocaleString('es-CO', { dateStyle: 'medium', timeStyle: 'short' })}</div>
+
+      {/* Información de apoyo del mapa de calor */}
+      {tip && createPortal(
+        <div style={{ position: 'fixed', left: tip.x, top: tip.y - 8, transform: 'translate(-50%, -100%)', zIndex: 60 }}
+          className="pointer-events-none w-56 rounded-xl bg-brand px-3 py-2.5 text-xs text-white shadow-2xl">
+          <div className="mb-1 font-semibold text-brand-50">{MESES[tip.mes - 1]} {anio}</div>
+          <div className="flex justify-between"><span className="text-white/70">Órdenes de compra</span><b className="tabular-nums">{tip.c.oc}</b></div>
+          <div className="flex justify-between"><span className="text-white/70">Solicitudes</span><b className="tabular-nums">{tip.c.n}</b></div>
+          <div className="flex justify-between"><span className="text-white/70">Valor</span><b className="tabular-nums">{moneda(tip.c.valor)}</b></div>
+          {tip.c.op !== null && <div className="flex justify-between"><span className="text-white/70">Entregas a tiempo</span><b className="tabular-nums">{tip.c.op}%</b></div>}
+          <div className="mt-1.5 border-t border-white/15 pt-1 text-[10px] text-white/60">Clic para ver el detalle de las OC</div>
+        </div>, document.body)}
+
+      <Modal open={!!detalle} onClose={() => setDetalle(null)} ancho="max-w-5xl"
+        titulo={detalle ? `${detalle.proceso} · ${MESES[detalle.mes - 1]} ${anio}` : ''}
+        pie={<Boton onClick={() => setDetalle(null)}>Cerrar</Boton>}>
+        {detalle && (() => {
+          const valor = detalle.filas.reduce((a, s) => a + (s.valor_compra ?? 0), 0)
+          const ocs = new Set(detalle.filas.map((s) => s.numero_oc).filter(Boolean)).size
+          return (
+            <>
+              <div className="mb-3 grid grid-cols-3 gap-3">
+                {[['Órdenes de compra', String(ocs)], ['Solicitudes', String(detalle.filas.length)], ['Valor total', moneda(valor)]].map(([k, v]) => (
+                  <div key={k} className="rounded-xl bg-brand-50 px-3 py-2"><div className="text-[11px] uppercase tracking-wide text-slate-500">{k}</div><div className="text-lg font-bold tabular-nums text-brand">{v}</div></div>
                 ))}
-              </tbody>
-            </table>
-          </div>
-        ) : <div className="flex items-center justify-center gap-1.5 rounded-xl bg-emerald-50 py-3 text-xs text-emerald-700"><CheckCircle2 size={14} /> Ninguna orden de compra con la fecha de entrega vencida</div>}
-        <div className="mt-3 flex items-center justify-center gap-1.5 text-[11px] text-slate-400"><Clock3 size={12} /> Datos en línea desde Supabase · {new Date().toLocaleString('es-CO', { dateStyle: 'medium', timeStyle: 'short' })}</div>
-      </Card>
+              </div>
+              <div className="max-h-[55vh] overflow-auto rounded-xl border border-slate-200">
+                <table className="w-full text-sm">
+                  <thead className="sticky top-0 bg-brand text-[11px] uppercase tracking-wide text-white">
+                    <tr className="[&>th]:px-3 [&>th]:py-2 [&>th]:text-left"><th>OC</th><th>N° solicitud</th><th>Proveedor</th><th>Categoría</th><th className="!text-right">Valor</th><th>Envío OC</th><th>Entrega</th><th>Estado</th></tr>
+                  </thead>
+                  <tbody>
+                    {[...detalle.filas].sort((a, b) => (b.valor_compra ?? 0) - (a.valor_compra ?? 0)).map((s, i) => {
+                      const est = estadoSolicitud(s)
+                      return (
+                        <tr key={s.id} className={`border-t border-slate-100 ${i % 2 ? 'bg-[#F4F7FC]' : ''}`}>
+                          <td className="px-3 py-1.5 font-mono text-xs">{s.numero_oc ?? '—'}</td>
+                          <td className="px-3 py-1.5 text-xs">{s.numero_solicitud ?? '—'}</td>
+                          <td className="max-w-[240px] truncate px-3 py-1.5" title={s.proveedor?.razon_social}>{s.proveedor?.razon_social ?? '—'}</td>
+                          <td className="max-w-[160px] truncate px-3 py-1.5 text-xs text-slate-600">{s.categoria}</td>
+                          <td className="whitespace-nowrap px-3 py-1.5 text-right tabular-nums">{moneda(s.valor_compra)}</td>
+                          <td className="px-3 py-1.5 text-xs">{fechaCorta(s.fecha_envio_oc)}</td>
+                          <td className="px-3 py-1.5 text-xs">{fechaCorta(s.fecha_entrega_servicio ?? s.fecha_entrega_acordada_proveedor)}</td>
+                          <td className="px-3 py-1.5"><Badge className={est.clase}>{est.texto}</Badge></td>
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </>
+          )
+        })()}
+      </Modal>
     </div>
+  )
+}
+
+function TablaPendientes({ titulo, icono, filas, columnaDias, vacio, insignia }: {
+  titulo: string; icono: React.ReactNode; filas: (S & { dias: number })[]; columnaDias: string; vacio: string; insignia: (d: number) => React.ReactNode
+}) {
+  return (
+    <Card hover={false} className="flex flex-col p-5">
+      <header className="mb-3 flex items-center justify-between gap-2">
+        <h3 className="flex items-center gap-2 text-sm font-semibold text-slate-800">{icono} {titulo}</h3>
+        <span className="shrink-0 text-xs text-slate-500">{filas.length} OC · {moneda(filas.reduce((a, s) => a + (s.valor_compra ?? 0), 0))}</span>
+      </header>
+      {filas.length ? (
+        <div className="max-h-[420px] overflow-auto rounded-xl border border-slate-200">
+          <table className="w-full text-sm">
+            <thead className="sticky top-0 bg-brand text-[11px] uppercase tracking-wide text-white">
+              <tr className="[&>th]:px-3 [&>th]:py-2 [&>th]:text-left"><th>OC</th><th>Proveedor</th><th>Proceso</th><th className="!text-right">Valor</th><th>Fecha acordada</th><th>{columnaDias}</th></tr>
+            </thead>
+            <tbody>
+              {filas.map((s, i) => (
+                <tr key={s.id} className={`border-t border-slate-100 ${i % 2 ? 'bg-[#F4F7FC]' : ''}`}>
+                  <td className="px-3 py-1.5 font-mono text-xs">{s.numero_oc}</td>
+                  <td className="max-w-[200px] truncate px-3 py-1.5" title={s.proveedor?.razon_social}>{s.proveedor?.razon_social}</td>
+                  <td className="max-w-[150px] truncate px-3 py-1.5 text-xs text-slate-600" title={s.proceso}>{s.proceso}</td>
+                  <td className="whitespace-nowrap px-3 py-1.5 text-right text-xs tabular-nums">{moneda(s.valor_compra)}</td>
+                  <td className="px-3 py-1.5 text-xs">{fechaCorta(s.fecha_entrega_acordada_proveedor)}</td>
+                  <td className="whitespace-nowrap px-3 py-1.5">{insignia(s.dias)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : <div className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-emerald-50 py-6 text-xs text-emerald-700"><CheckCircle2 size={14} /> {vacio}</div>}
+    </Card>
   )
 }

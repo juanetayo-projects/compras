@@ -8,7 +8,7 @@ import { CRITERIOS, COLOR_CATEGORIA, categoriaDe, puntajeDe, sugerirTiempo, type
 import { diasEntre, fechaCorta, moneda, puntajeTxt, textoDias } from '../lib/formato'
 import type { Evaluacion, Solicitud } from '../lib/tipos'
 import type { Proveedor } from '../hooks/useCatalogos'
-import { Badge, Boton, CLASE_CAMPO, Calculado, Campo, Modal, SelectBuscable } from './ui'
+import { Badge, Boton, CLASE_CAMPO, Calculado, Campo, CampoMoneda, Modal, SelectBuscable } from './ui'
 
 export type ObjetivoEvaluacion =
   | { tipo: 'solicitud'; solicitud: Solicitud; evaluacion?: Evaluacion | null }
@@ -118,7 +118,7 @@ export default function EvaluacionForm({ objetivo, proveedores, onClose, onGuard
             <Calculado etiqueta="Tiempo de entrega del proveedor" valor={retraso === null ? '—' : retraso <= 0 ? `A tiempo (${textoDias(retraso)})` : `${textoDias(retraso)} tarde`}
               tono={retraso === null ? 'slate' : retraso <= 0 ? 'green' : retraso <= 2 ? 'amber' : 'red'} />
             <Campo etiqueta="N° factura / remisión"><input className={CLASE_CAMPO} value={datos.numero_factura} onChange={(e) => setDatos({ ...datos, numero_factura: e.target.value })} /></Campo>
-            <Campo etiqueta="Valor factura ($)"><input type="number" step="any" className={CLASE_CAMPO} value={datos.valor_factura} onChange={(e) => setDatos({ ...datos, valor_factura: e.target.value })} /></Campo>
+            <Campo etiqueta="Valor factura (pesos COP)"><CampoMoneda value={datos.valor_factura} onChange={(v) => setDatos({ ...datos, valor_factura: v })} /></Campo>
             <Campo etiqueta="Tipo de evaluación"><input className={CLASE_CAMPO} value="Seguimiento" disabled /></Campo>
           </section>
 

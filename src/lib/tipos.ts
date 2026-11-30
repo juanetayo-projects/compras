@@ -91,7 +91,7 @@ export type Reevaluacion = {
 }
 
 /** Estado legible de una solicitud */
-export function estadoSolicitud(s: Pick<Solicitud, 'anulada' | 'etapa'>) {
+export function estadoSolicitud(s: Pick<Solicitud, 'anulada'> & { etapa: number }) {
   if (s.anulada) return { texto: 'Anulada', clase: 'bg-slate-100 text-slate-500 border-slate-200' }
   if (s.etapa === 1) return { texto: 'Etapa 1 · Solicitud', clase: 'bg-sky-50 text-sky-700 border-sky-200' }
   if (s.etapa === 2) return { texto: 'Etapa 2 · Con proveedor', clase: 'bg-violet-50 text-violet-700 border-violet-200' }

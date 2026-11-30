@@ -100,7 +100,7 @@ export default function Dashboard() {
   const serie = MESES_CORTOS.map((m, i) => {
     const l = actual.filter((s) => s.mes_entrega === i + 1)
     const conT = l.filter((s) => s.etapa === 3 && s.tiempo_entrega_solicitante !== null)
-    return { mes: m, n: l.length, op: pct(conT.filter((s) => (s.tiempo_entrega_solicitante ?? 0) <= 0).length, conT.length), destacado: i + 1 === mesActual }
+    return { mes: m, num: i + 1, n: l.length, oc: new Set(l.map((s) => s.numero_oc).filter(Boolean)).size, valor: l.reduce((a, s) => a + (s.valor_compra ?? 0), 0), filas: l, op: pct(conT.filter((s) => (s.tiempo_entrega_solicitante ?? 0) <= 0).length, conT.length), destacado: i + 1 === mesActual }
   }).filter((_, i) => enPeriodo(i + 1))
 
   // Valor por categoría
@@ -187,17 +187,21 @@ export default function Dashboard() {
           <header className="mb-2 flex flex-wrap items-center justify-between gap-2">
             <div>
               <h3 className="text-sm font-semibold text-slate-800">Solicitudes por mes y oportunidad de entrega</h3>
-              <p className="text-xs text-slate-500">Barras: cantidad · línea: % entregas a tiempo al solicitante</p>
+              <p className="text-xs text-slate-500">Barras: cantidad · línea: % entregas a tiempo al solicitante · clic en un mes para ver sus OC</p>
             </div>
           </header>
           <div className="h-72">
             <ResponsiveContainer>
-              <ComposedChart data={serie} margin={{ top: 22, right: 36, left: 0, bottom: 0 }}>
+              <ComposedChart data={serie} margin={{ top: 22, right: 36, left: 0, bottom: 0 }} className="cursor-pointer"
+                onClick={(e) => { const d = serie[Number(e?.activeTooltipIndex ?? -1)]; if (d?.n) setDetalle({ proceso: proceso || 'Todos los procesos', mes: d.num, filas: d.filas }) }}>
                 <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E2E8F0" />
                 <XAxis dataKey="mes" tick={{ fontSize: 11, fill: '#64748B' }} axisLine={false} tickLine={false} />
                 <YAxis yAxisId="n" tick={{ fontSize: 11, fill: '#64748B' }} axisLine={false} tickLine={false} />
                 <YAxis yAxisId="p" orientation="right" domain={[0, 100]} tick={{ fontSize: 11, fill: '#64748B' }} axisLine={false} tickLine={false} unit="%" />
-                <Tooltip {...tooltipOscuro} formatter={(v, n) => (n === 'op' ? [`${v}%`, 'Oportunidad'] : [v, 'Solicitudes'])} />
+                <Tooltip cursor={tooltipOscuro.cursor} content={({ active, payload }) => {
+                  const d = payload?.[0]?.payload as (typeof serie)[number] | undefined
+                  return active && d ? <ApoyoMes titulo={`${MESES[d.num - 1]} ${anio}`} oc={d.oc} n={d.n} valor={d.valor} op={d.op} /> : null
+                }} />
                 <Bar yAxisId="n" dataKey="n" radius={[6, 6, 0, 0]} isAnimationActive={false}>
                   {serie.map((s) => <Cell key={s.mes} fill={s.destacado ? '#0D2D6B' : GRIS} />)}
                   <LabelList dataKey="n" position="top" fontSize={10} fill="#475569" />
@@ -302,13 +306,8 @@ export default function Dashboard() {
       {/* Información de apoyo del mapa de calor */}
       {tip && createPortal(
         <div style={{ position: 'fixed', left: tip.x, top: tip.y - 8, transform: 'translate(-50%, -100%)', zIndex: 60 }}
-          className="pointer-events-none w-56 rounded-xl bg-brand px-3 py-2.5 text-xs text-white shadow-2xl">
-          <div className="mb-1 font-semibold text-brand-50">{MESES[tip.mes - 1]} {anio}</div>
-          <div className="flex justify-between"><span className="text-white/70">Órdenes de compra</span><b className="tabular-nums">{tip.c.oc}</b></div>
-          <div className="flex justify-between"><span className="text-white/70">Solicitudes</span><b className="tabular-nums">{tip.c.n}</b></div>
-          <div className="flex justify-between"><span className="text-white/70">Valor</span><b className="tabular-nums">{moneda(tip.c.valor)}</b></div>
-          {tip.c.op !== null && <div className="flex justify-between"><span className="text-white/70">Entregas a tiempo</span><b className="tabular-nums">{tip.c.op}%</b></div>}
-          <div className="mt-1.5 border-t border-white/15 pt-1 text-[10px] text-white/60">Clic para ver el detalle de las OC</div>
+          className="pointer-events-none">
+          <ApoyoMes titulo={`${MESES[tip.mes - 1]} ${anio}`} oc={tip.c.oc} n={tip.c.n} valor={tip.c.valor} op={tip.c.op} />
         </div>, document.body)}
 
       <Modal open={!!detalle} onClose={() => setDetalle(null)} ancho="max-w-5xl"
@@ -352,6 +351,20 @@ export default function Dashboard() {
           )
         })()}
       </Modal>
+    </div>
+  )
+}
+
+/** Información de apoyo de un mes (mapa de calor y gráfica mensual) */
+function ApoyoMes({ titulo, oc, n, valor, op }: { titulo: string; oc: number; n: number; valor: number; op: number | null }) {
+  return (
+    <div className="w-56 rounded-xl bg-brand px-3 py-2.5 text-xs text-white shadow-2xl">
+      <div className="mb-1 font-semibold text-brand-50">{titulo}</div>
+      <div className="flex justify-between"><span className="text-white/70">Órdenes de compra</span><b className="tabular-nums">{oc}</b></div>
+      <div className="flex justify-between"><span className="text-white/70">Solicitudes</span><b className="tabular-nums">{n}</b></div>
+      <div className="flex justify-between"><span className="text-white/70">Valor</span><b className="tabular-nums">{moneda(valor)}</b></div>
+      {op !== null && <div className="flex justify-between"><span className="text-white/70">Entregas a tiempo</span><b className="tabular-nums">{op}%</b></div>}
+      <div className="mt-1.5 border-t border-white/15 pt-1 text-[10px] text-white/60">Clic para ver el detalle de las OC</div>
     </div>
   )
 }

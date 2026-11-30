@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router-dom'
 import { Bar, BarChart, CartesianGrid, Cell, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis, LabelList } from 'recharts'
-import { ClipboardList, Wallet, Clock3, Timer, Star, AlarmClock, Truck, PackageCheck, CheckCircle2, ArrowRight, Plus, CalendarClock } from 'lucide-react'
+import { FileSpreadsheet, ClipboardList, Wallet, Clock3, Timer, Star, AlarmClock, Truck, PackageCheck, CheckCircle2, ArrowRight, Plus, CalendarClock } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { leerTodo } from '../hooks/useCatalogos'
 import { useAlert } from '../lib/alerts'
@@ -11,6 +11,7 @@ import { hoyBogota, sumarDiasISO } from '../lib/fechas'
 import { diasEntre, fechaCorta, moneda, monedaCorta, puntajeTxt } from '../lib/formato'
 import { BarraApilada, Badge, Boton, Card, CLASE_CAMPO, FilterBar, MetricCard, Modal, PageHeader, Segmentado, TarjetaKpi, tooltipOscuro } from '../components/ui'
 import { estadoSolicitud } from '../lib/tipos'
+import { exportarExcel } from '../lib/exportar'
 
 type S = {
   id: number; anio: number; mes_entrega: number; proceso: string; categoria: string; tipo_gestion: string; numero_oc: string | null; valor_compra: number | null
@@ -295,9 +296,11 @@ export default function Dashboard() {
       {/* Fila 5: OC vencidas y próximas a entregar */}
       <div className="grid gap-4 xl:grid-cols-2 [&>*]:min-w-0">
         <TablaPendientes titulo="Órdenes de compra con entrega vencida" icono={<AlarmClock size={16} className="text-rose-500" />}
+          archivo={`oc_entrega_vencida_${hoy}`} filtros={`${proceso || 'Todos los procesos'} · ${categoria || 'Todas las categorías'} · corte ${fechaCorta(hoy)}`}
           filas={atrasadas} columnaDias="Vencida hace" vacio="Ninguna orden de compra con la fecha de entrega vencida"
           insignia={(d) => <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${d > 15 ? 'bg-rose-50 text-rose-700' : 'bg-amber-50 text-amber-700'}`}>{d} días</span>} />
         <TablaPendientes titulo="Órdenes de compra próximas a entregar (30 días)" icono={<CalendarClock size={16} className="text-acento" />}
+          archivo={`oc_proximas_a_entregar_${hoy}`} filtros={`${proceso || 'Todos los procesos'} · ${categoria || 'Todas las categorías'} · corte ${fechaCorta(hoy)}`}
           filas={proximas} columnaDias="Entrega en" vacio="No hay entregas programadas en los próximos 30 días"
           insignia={(d) => <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${d === 0 ? 'bg-amber-50 text-amber-700' : d <= 7 ? 'bg-sky-50 text-sky-700' : 'bg-emerald-50 text-emerald-700'}`}>{d === 0 ? 'Hoy' : `${d} ${d === 1 ? 'día' : 'días'}`}</span>} />
       </div>
@@ -369,14 +372,35 @@ function ApoyoMes({ titulo, oc, n, valor, op }: { titulo: string; oc: number; n:
   )
 }
 
-function TablaPendientes({ titulo, icono, filas, columnaDias, vacio, insignia }: {
+function TablaPendientes({ titulo, icono, filas, columnaDias, vacio, insignia, archivo, filtros }: {
   titulo: string; icono: React.ReactNode; filas: (S & { dias: number })[]; columnaDias: string; vacio: string; insignia: (d: number) => React.ReactNode
+  archivo: string; filtros: string
 }) {
+  const [exportando, setExportando] = useState(false)
+  const { notify } = useAlert()
+  async function exportar() {
+    setExportando(true)
+    await exportarExcel(archivo, titulo, filtros, [
+      { header: 'N° OC', key: 'numero_oc', width: 10 }, { header: 'N° solicitud', key: 'numero_solicitud', width: 13 },
+      { header: 'Proveedor', key: 'prov', width: 42 }, { header: 'Proceso solicitante', key: 'proceso', width: 32 },
+      { header: 'Categoría', key: 'categoria', width: 26 }, { header: 'Tiempo de gestión', key: 'tipo_gestion', width: 13 },
+      { header: 'Valor de la compra', key: 'valor_compra', width: 16, tipo: 'moneda' }, { header: 'Fecha envío OC', key: 'envio', width: 13 },
+      { header: 'Fecha acordada con el proveedor', key: 'acordada', width: 15 }, { header: `${columnaDias} (días)`, key: 'dias', width: 12, tipo: 'numero' },
+    ], filas.map((s) => ({ ...s, prov: s.proveedor?.razon_social ?? '', envio: fechaCorta(s.fecha_envio_oc), acordada: fechaCorta(s.fecha_entrega_acordada_proveedor) })))
+      .catch((e) => notify(`No se pudo exportar: ${(e as Error).message}`, 'error'))
+    setExportando(false)
+  }
   return (
     <Card hover={false} className="flex min-w-0 flex-col p-5">
       <header className="mb-3 flex items-center justify-between gap-2">
         <h3 className="flex min-w-0 items-center gap-2 text-sm font-semibold text-slate-800">{icono} <span className="truncate">{titulo}</span></h3>
-        <span className="shrink-0 text-xs text-slate-500">{filas.length} OC · {moneda(filas.reduce((a, s) => a + (s.valor_compra ?? 0), 0))}</span>
+        <span className="flex shrink-0 items-center gap-2 text-xs text-slate-500">
+          {filas.length} OC · {moneda(filas.reduce((a, s) => a + (s.valor_compra ?? 0), 0))}
+          <button onClick={exportar} disabled={!filas.length || exportando} title="Exportar a Excel"
+            className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2 py-1 font-medium text-emerald-700 transition hover:bg-emerald-600 hover:text-white disabled:opacity-40">
+            <FileSpreadsheet size={13} /> {exportando ? '…' : 'Excel'}
+          </button>
+        </span>
       </header>
       {filas.length ? (
         // Sin desplazamiento horizontal: anchos fijos y proveedor + proceso en una sola columna

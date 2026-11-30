@@ -16,57 +16,91 @@ function descargar(blob: Blob, archivo: string) {
   URL.revokeObjectURL(url)
 }
 
+export type ColumnaExcel = { header: string; key: string; width?: number; tipo?: 'moneda' | 'numero' }
+
+/**
+ * Excel con encabezado institucional: logo, institución, título del informe,
+ * filtros aplicados y fecha de generación; títulos de columna fijos y con filtro.
+ */
 export async function exportarExcel(
   nombre: string,
   titulo: string,
   filtrosTexto: string,
-  columnas: { header: string; key: string; width?: number }[],
+  columnas: ColumnaExcel[],
   filas: Record<string, unknown>[],
   coloresFila?: (string | undefined)[],
 ) {
   const ExcelJS = (await import('exceljs')).default
   const wb = new ExcelJS.Workbook()
-  const ws = wb.addWorksheet('Datos')
+  wb.creator = 'Compras y Seguimiento a Proveedores — CAC Santa Bárbara'
+  const ws = wb.addWorksheet('Datos', { views: [{ state: 'frozen', ySplit: 6 }] })
+  const ultima = Math.max(columnas.length, 4)
+  columnas.forEach((c, i) => { ws.getColumn(i + 1).width = c.width ?? 20 })
 
+  // Encabezado: logo en A1:B4 y textos desde la columna C
   const logo64 = await logoBase64().catch(() => null)
   if (logo64) {
     const imgId = wb.addImage({ base64: `data:image/png;base64,${logo64}`, extension: 'png' })
-    ws.addImage(imgId, { tl: { col: 0, row: 0 }, ext: { width: 120, height: 40 } })
+    // El logo ocupa las columnas A y B: se ajusta a su ancho para no tapar el título (columna C)
+    const anchoAB = ((columnas[0]?.width ?? 20) + (columnas[1]?.width ?? 20)) * 7
+    const ancho = Math.max(90, Math.min(150, anchoAB - 8))
+    ws.addImage(imgId, { tl: { col: 0.1, row: 0.2 }, ext: { width: ancho, height: Math.round(ancho * 52 / 150) } })
   }
-  ws.mergeCells('A1:A3')
-  ws.addRow([])
-  ws.addRow([])
-  ws.addRow([titulo])
-  ws.getCell('B3').font = { bold: true, size: 14, color: { argb: 'FF0D2D6B' } }
-  ws.addRow([filtrosTexto])
-  ws.getCell('B4').font = { italic: true, size: 9, color: { argb: 'FF64748B' } }
-  ws.addRow([])
+  const texto = (fila: number, valor: string, fuente: Partial<import('exceljs').Font>, alto: number) => {
+    ws.mergeCells(fila, 3, fila, ultima)
+    const celda = ws.getCell(fila, 3)
+    celda.value = valor
+    celda.font = fuente
+    celda.alignment = { vertical: 'middle', horizontal: 'left' }
+    ws.getRow(fila).height = alto
+  }
+  texto(1, 'CLÍNICA CAC SANTA BÁRBARA · PROCESO DE COMPRAS Y SUMINISTROS', { bold: true, size: 9, color: { argb: 'FF64748B' } }, 16)
+  texto(2, titulo, { bold: true, size: 15, color: { argb: 'FF0D2D6B' } }, 24)
+  texto(3, filtrosTexto, { italic: true, size: 9, color: { argb: 'FF475569' } }, 15)
+  texto(4, `Generado: ${new Date().toLocaleString('es-CO', { dateStyle: 'long', timeStyle: 'short' })} · ${filas.length} registros`, { size: 8, color: { argb: 'FF94A3B8' } }, 14)
+  // Línea institucional bajo el encabezado
+  for (let c = 1; c <= ultima; c++) ws.getCell(5, c).border = { top: { style: 'medium', color: { argb: 'FF0D2D6B' } } }
+  ws.getRow(5).height = 6
 
-  const headerRowIndex = 6
-  const headerRow = ws.getRow(headerRowIndex)
+  const encabezado = ws.getRow(6)
   columnas.forEach((c, i) => {
-    ws.getColumn(i + 1).width = c.width ?? 20
-    headerRow.getCell(i + 1).value = c.header
+    const celda = encabezado.getCell(i + 1)
+    celda.value = c.header
+    celda.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0D2D6B' } }
+    celda.font = { color: { argb: 'FFFFFFFF' }, bold: true, size: 10 }
+    celda.alignment = { vertical: 'middle', horizontal: c.tipo ? 'right' : 'left', wrapText: true }
   })
-  headerRow.eachCell((cell) => {
-    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0D2D6B' } }
-    cell.font = { color: { argb: 'FFFFFFFF' }, bold: true }
-  })
+  encabezado.height = 30
 
   filas.forEach((f, i) => {
-    const row = ws.addRow(columnas.map((c) => f[c.key] ?? ''))
-    const color = coloresFila?.[i]
+    const row = ws.addRow(columnas.map((c) => {
+      const v = f[c.key]
+      if (c.tipo && v !== null && v !== undefined && v !== '') return Number(v)
+      return v ?? ''
+    }))
+    columnas.forEach((c, k) => {
+      if (c.tipo === 'moneda') row.getCell(k + 1).numFmt = '"$" #,##0'
+      if (c.tipo === 'numero') row.getCell(k + 1).numFmt = '#,##0'
+    })
+    const color = coloresFila?.[i] ?? (i % 2 === 1 ? 'FFF1F5F9' : undefined)
     if (color) {
-      row.eachCell((cell) => {
-        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: color } }
-      })
-    } else if (i % 2 === 1) {
-      row.eachCell((cell) => {
-        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF1F5F9' } }
-      })
+      for (let k = 1; k <= columnas.length; k++) row.getCell(k).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: color } }
     }
   })
 
+  // Totales de las columnas de dinero
+  if (filas.length && columnas.some((c) => c.tipo === 'moneda')) {
+    const total = ws.addRow(columnas.map((c, k) => (c.tipo === 'moneda'
+      ? filas.reduce((a, f) => a + (Number(f[c.key]) || 0), 0)
+      : k === 0 ? 'TOTAL' : '')))
+    total.eachCell((celda, k) => {
+      celda.font = { bold: true, color: { argb: 'FF0D2D6B' } }
+      celda.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFEAF0FA' } }
+      if (columnas[k - 1]?.tipo === 'moneda') celda.numFmt = '"$" #,##0'
+    })
+  }
+
+  ws.autoFilter = { from: { row: 6, column: 1 }, to: { row: 6, column: columnas.length } }
   const buf = await wb.xlsx.writeBuffer()
   descargar(new Blob([buf]), `${nombre}.xlsx`)
 }

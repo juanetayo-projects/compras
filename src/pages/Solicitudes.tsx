@@ -90,7 +90,7 @@ export default function Solicitudes() {
     { header: 'N° solicitud', key: 'numero_solicitud', width: 13 }, { header: 'Tiempo de gestión', key: 'tipo_gestion', width: 12 },
     { header: 'Tiempo esperado (días)', key: 'tiempo_esperado_dias', width: 10 }, { header: 'Fecha solicitud', key: 'fecha_solicitud', width: 12 },
     { header: 'Fecha pactada solicitante', key: 'fecha_pactada_solicitante', width: 12 }, { header: 'N° OC', key: 'numero_oc', width: 9 },
-    { header: 'Valor compra', key: 'valor_compra', width: 14 }, { header: 'NIT', key: 'nit', width: 13 }, { header: 'Razón social', key: 'proveedor', width: 34 },
+    { header: 'Valor compra', key: 'valor_compra', width: 15, tipo: 'moneda' as const }, { header: 'NIT', key: 'nit', width: 13 }, { header: 'Razón social', key: 'proveedor', width: 34 },
     { header: 'Fecha envío OC', key: 'fecha_envio_oc', width: 12 }, { header: 'Tiempo trámite (días)', key: 'tiempo_tramite_dias', width: 10 },
     { header: 'Fecha acordada proveedor', key: 'fecha_entrega_acordada_proveedor', width: 12 }, { header: 'Fecha entrega servicio', key: 'fecha_entrega_servicio', width: 12 },
     { header: 'Tiempo entrega solicitante', key: 'tiempo_entrega_solicitante', width: 10 }, { header: 'Oportunidad / observaciones', key: 'oportunidad_observaciones', width: 24 },

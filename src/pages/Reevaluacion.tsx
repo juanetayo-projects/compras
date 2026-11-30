@@ -89,7 +89,7 @@ export default function Reevaluacion() {
           <Boton variante="secundario" onClick={() => exportarExcel(`reevaluacion_${anio}_S${semestre}`, `Reevaluación de proveedores ${anio} — semestre ${semestre}`, 'Promedio de calificaciones por OC',
             [{ header: 'NIT', key: 'nit', width: 13 }, { header: 'Razón social', key: 'rs', width: 40 }, { header: 'OC calificadas', key: 'n', width: 9 },
               ...CRITERIOS.map((c, i) => ({ header: `${i + 1}. ${c.titulo}`, key: c.corto, width: 12 })),
-              { header: 'Calificación', key: 'puntaje', width: 10 }, { header: 'Categoría', key: 'categoria', width: 13 }, { header: 'Valor', key: 'valor', width: 15 },
+              { header: 'Calificación', key: 'puntaje', width: 10 }, { header: 'Categoría', key: 'categoria', width: 13 }, { header: 'Valor', key: 'valor', width: 15, tipo: 'moneda' as const },
               { header: 'Correo', key: 'correo', width: 30 }, { header: 'Carta', key: 'estado', width: 10 }],
             visibles.map((f) => ({ ...f.cons, nit: f.proveedor?.nit, rs: f.proveedor?.razon_social, n: f.cons.n_evaluaciones, valor: f.cons.valor_total, correo: f.proveedor?.correo, estado: f.reev?.estado === 'enviada' ? 'Enviada' : 'Pendiente' })),
             visibles.map((f) => (f.cons.categoria === 'No cumple' ? 'FFFDE2E2' : f.cons.categoria === 'Debe mejorar' ? 'FFFEF3C7' : undefined)))}>

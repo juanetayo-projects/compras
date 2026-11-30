@@ -78,7 +78,7 @@ export default function Calificaciones() {
           <Boton variante="secundario" onClick={() => exportarExcel('calificaciones_proveedores', 'Seguimiento de proveedores — calificación por OC', [f.anio && `Año ${f.anio}`, f.semestre && `Semestre ${f.semestre}`].filter(Boolean).join(' · ') || 'Todas',
             [{ header: 'N° OC', key: 'numero_oc', width: 9 }, { header: 'NIT', key: 'nit', width: 13 }, { header: 'Razón social', key: 'proveedor', width: 36 },
               { header: 'Fecha acuerdo', key: 'fa', width: 12 }, { header: 'Fecha recibido', key: 'fr', width: 12 }, { header: 'Tiempo entrega', key: 'tiempo_entrega_dias', width: 9 },
-              { header: 'Factura', key: 'numero_factura', width: 13 }, { header: 'Valor factura', key: 'valor_factura', width: 14 },
+              { header: 'Factura', key: 'numero_factura', width: 13 }, { header: 'Valor factura', key: 'valor_factura', width: 15, tipo: 'moneda' as const },
               ...CRITERIOS.map((c, i) => ({ header: `${i + 1}. ${c.titulo}`, key: c.clave, width: 12 })),
               { header: 'Calificación', key: 'puntaje', width: 10 }, { header: 'Categoría', key: 'cat', width: 13 }, { header: 'Observaciones', key: 'observaciones', width: 40 }],
             evalsFiltradas.map((e) => ({ ...e, nit: e.proveedor?.nit, proveedor: e.proveedor?.razon_social, fa: fechaCorta(e.fecha_acuerdo), fr: fechaCorta(e.fecha_recibido), cat: categoriaDe(e.puntaje) })))}>

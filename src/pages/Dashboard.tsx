@@ -289,7 +289,7 @@ export default function Dashboard() {
       </div>
 
       {/* Fila 5: OC vencidas y próximas a entregar */}
-      <div className="grid gap-4 xl:grid-cols-2">
+      <div className="grid gap-4 xl:grid-cols-2 [&>*]:min-w-0">
         <TablaPendientes titulo="Órdenes de compra con entrega vencida" icono={<AlarmClock size={16} className="text-rose-500" />}
           filas={atrasadas} columnaDias="Vencida hace" vacio="Ninguna orden de compra con la fecha de entrega vencida"
           insignia={(d) => <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${d > 15 ? 'bg-rose-50 text-rose-700' : 'bg-amber-50 text-amber-700'}`}>{d} días</span>} />
@@ -360,26 +360,30 @@ function TablaPendientes({ titulo, icono, filas, columnaDias, vacio, insignia }:
   titulo: string; icono: React.ReactNode; filas: (S & { dias: number })[]; columnaDias: string; vacio: string; insignia: (d: number) => React.ReactNode
 }) {
   return (
-    <Card hover={false} className="flex flex-col p-5">
+    <Card hover={false} className="flex min-w-0 flex-col p-5">
       <header className="mb-3 flex items-center justify-between gap-2">
-        <h3 className="flex items-center gap-2 text-sm font-semibold text-slate-800">{icono} {titulo}</h3>
+        <h3 className="flex min-w-0 items-center gap-2 text-sm font-semibold text-slate-800">{icono} <span className="truncate">{titulo}</span></h3>
         <span className="shrink-0 text-xs text-slate-500">{filas.length} OC · {moneda(filas.reduce((a, s) => a + (s.valor_compra ?? 0), 0))}</span>
       </header>
       {filas.length ? (
-        <div className="max-h-[420px] overflow-auto rounded-xl border border-slate-200">
-          <table className="w-full text-sm">
-            <thead className="sticky top-0 bg-brand text-[11px] uppercase tracking-wide text-white">
-              <tr className="[&>th]:px-3 [&>th]:py-2 [&>th]:text-left"><th>OC</th><th>Proveedor</th><th>Proceso</th><th className="!text-right">Valor</th><th>Fecha acordada</th><th>{columnaDias}</th></tr>
+        // Sin desplazamiento horizontal: anchos fijos y proveedor + proceso en una sola columna
+        <div className="max-h-[420px] overflow-y-auto overflow-x-hidden rounded-xl border border-slate-200">
+          <table className="w-full table-fixed text-sm">
+            <colgroup><col className="w-14" /><col /><col className="w-28" /><col className="w-[88px]" /><col className="w-[92px]" /></colgroup>
+            <thead className="sticky top-0 z-10 bg-brand text-[11px] uppercase tracking-wide text-white">
+              <tr className="[&>th]:px-2.5 [&>th]:py-2 [&>th]:text-left"><th>OC</th><th>Proveedor · proceso</th><th className="!text-right">Valor</th><th>Acordada</th><th>{columnaDias}</th></tr>
             </thead>
             <tbody>
               {filas.map((s, i) => (
                 <tr key={s.id} className={`border-t border-slate-100 ${i % 2 ? 'bg-[#F4F7FC]' : ''}`}>
-                  <td className="px-3 py-1.5 font-mono text-xs">{s.numero_oc}</td>
-                  <td className="max-w-[200px] truncate px-3 py-1.5" title={s.proveedor?.razon_social}>{s.proveedor?.razon_social}</td>
-                  <td className="max-w-[150px] truncate px-3 py-1.5 text-xs text-slate-600" title={s.proceso}>{s.proceso}</td>
-                  <td className="whitespace-nowrap px-3 py-1.5 text-right text-xs tabular-nums">{moneda(s.valor_compra)}</td>
-                  <td className="px-3 py-1.5 text-xs">{fechaCorta(s.fecha_entrega_acordada_proveedor)}</td>
-                  <td className="whitespace-nowrap px-3 py-1.5">{insignia(s.dias)}</td>
+                  <td className="px-2.5 py-1.5 font-mono text-xs">{s.numero_oc}</td>
+                  <td className="px-2.5 py-1.5">
+                    <div className="truncate text-[13px] text-slate-800" title={s.proveedor?.razon_social}>{s.proveedor?.razon_social}</div>
+                    <div className="truncate text-[11px] text-slate-500" title={s.proceso}>{s.proceso}</div>
+                  </td>
+                  <td className="px-2.5 py-1.5 text-right text-xs tabular-nums">{moneda(s.valor_compra)}</td>
+                  <td className="px-2.5 py-1.5 text-xs tabular-nums">{fechaCorta(s.fecha_entrega_acordada_proveedor)}</td>
+                  <td className="px-2.5 py-1.5">{insignia(s.dias)}</td>
                 </tr>
               ))}
             </tbody>

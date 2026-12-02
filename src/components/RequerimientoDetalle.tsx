@@ -1,15 +1,16 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Check, X, Undo2, Ban, Pencil, FileText, Truck, PackageCheck, ThumbsUp, ThumbsDown, Clock, Plus, Mail } from 'lucide-react'
+import { Check, X, Undo2, Ban, Pencil, FileText, Truck, PackageCheck, ThumbsUp, ThumbsDown, Clock, Plus, Mail, Download, Paperclip } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { useAlert } from '../lib/alerts'
 import { useAuth } from '../hooks/useAuth'
 import { esCompras } from '../lib/authContext'
 import { hoyBogota, sumarDiasISO } from '../lib/fechas'
 import { fechaCorta, moneda } from '../lib/formato'
-import { ESTADOS, PASOS_REQ, SELECT_REQ, SELECT_REQ_BASICO, avisar, errorRpc, valorCotizado, valorEstimado, type EventoReq, type Requerimiento } from '../lib/fase2'
+import { ESTADOS, PASOS_REQ, SELECT_REQ, SELECT_REQ_BASICO, avisar, errorRpc, nAdjuntos, valorCotizado, valorEstimado, type EventoReq, type Requerimiento } from '../lib/fase2'
 import type { Catalogos } from '../hooks/useCatalogos'
 import { Badge, Boton, CLASE_CAMPO, Campo, CampoMoneda, Modal, SelectBuscable, Spinner } from './ui'
 import Adjuntos from './Adjuntos'
+import { descargarOC, cargarDatosOC, enviarOCProveedor } from '../lib/ordenCompra'
 
 const fechaHora = (v: string) => new Date(v).toLocaleString('es-CO', { dateStyle: 'medium', timeStyle: 'short' })
 
@@ -24,6 +25,7 @@ export default function RequerimientoDetalle({ id, puedeAprobar, catalogos, onCl
   const [r, setR] = useState<Requerimiento | null>(null)
   const [eventos, setEventos] = useState<EventoReq[]>([])
   const [accion, setAccion] = useState<Accion>(null)
+  const [ocOcupado, setOcOcupado] = useState(false)
 
   const cargar = useCallback(async () => {
     if (!id) return
@@ -39,10 +41,20 @@ export default function RequerimientoDetalle({ id, puedeAprobar, catalogos, onCl
 
   async function hecho(msg: string) {
     setAccion(null)
-    notify(msg, 'success')
+    if (msg) notify(msg, 'success')
     if (id) await avisar(id)
     await cargar()
     onCambio()
+  }
+
+  async function accionOC(que: 'pdf' | 'enviar') {
+    if (!id) return
+    setOcOcupado(true)
+    try {
+      if (que === 'pdf') await descargarOC(await cargarDatosOC(id, perfil?.nombre ?? ''))
+      else { const dest = await enviarOCProveedor(id, perfil?.nombre ?? ''); notify(`Orden de compra enviada al proveedor: ${dest}.`, 'success'); await cargar() }
+    } catch (e) { notify((e as Error).message, 'error') }
+    setOcOcupado(false)
   }
 
   if (!id) return null
@@ -62,6 +74,8 @@ export default function RequerimientoDetalle({ id, puedeAprobar, catalogos, onCl
       </>}
       {compras && ['aprobada', 'en_cotizacion'].includes(r.estado) && <Boton variante={r.estado === 'aprobada' ? 'primario' : 'secundario'} onClick={() => setAccion({ tipo: 'cotizar' })}><FileText size={15} /> {r.cotizacion ? 'Editar cotización' : 'Registrar cotización'}</Boton>}
       {compras && r.estado === 'en_cotizacion' && <Boton onClick={() => setAccion({ tipo: 'oc' })}><Truck size={15} /> Emitir orden de compra</Boton>}
+      {compras && r.oc?.numero_oc && <Boton variante="secundario" disabled={ocOcupado} onClick={() => accionOC('pdf')}><Download size={15} /> PDF de la OC</Boton>}
+      {compras && r.oc?.numero_oc && ['oc_emitida', 'recibida_parcial'].includes(r.estado) && <Boton variante="secundario" disabled={ocOcupado} onClick={() => accionOC('enviar')}><Mail size={15} /> {ocOcupado ? 'Enviando…' : 'Reenviar OC al proveedor'}</Boton>}
       {compras && ['oc_emitida', 'recibida_parcial'].includes(r.estado) && <Boton onClick={() => setAccion({ tipo: 'recibir' })}><PackageCheck size={15} /> Registrar recepción</Boton>}
       {(esDueno || compras) && r.estado === 'recibida' && <>
         <Boton variante="secundario" onClick={() => setAccion({ tipo: 'conformidad', conforme: false })}><ThumbsDown size={15} /> No conforme</Boton>
@@ -94,6 +108,11 @@ export default function RequerimientoDetalle({ id, puedeAprobar, catalogos, onCl
               })}
             </ol>
 
+            {nAdjuntos(r) > 0 && (
+              <div className="flex items-center gap-2 rounded-xl border border-sky-200 bg-sky-50 px-3 py-2 text-xs text-sky-800">
+                <Paperclip size={14} /> Esta solicitud tiene <b>{nAdjuntos(r)} documento(s) soporte</b>: véalos en el panel de la derecha.
+              </div>
+            )}
             <div className="grid grid-cols-2 gap-x-4 gap-y-2 rounded-2xl border border-slate-200 p-4 text-sm sm:grid-cols-4">
               {[['Estado', <Badge key="e" className={est!.clase}>{est!.texto}</Badge>], ['Solicitante', r.solicitante?.nombre], ['Proceso', r.proceso], ['Sede', r.sede],
                 ['Categoría', r.categoria], ['Urgencia', r.urgencia], ['Fecha de solicitud', fechaHora(r.fecha)], ['Se requiere para', fechaCorta(r.fecha_requerida)]].map(([k, v]) => (
@@ -171,7 +190,7 @@ export default function RequerimientoDetalle({ id, puedeAprobar, catalogos, onCl
                 return (
                   <li key={e.id} className="relative">
                     <span className="absolute -left-[23px] top-1 h-3 w-3 rounded-full border-2 border-white bg-brand shadow" />
-                    <div className="text-xs font-semibold text-slate-800">{ev?.texto ?? e.estado}</div>
+                    <div className="text-xs font-semibold text-slate-800">{e.estado === 'oc_enviada' ? 'OC enviada al proveedor' : ev?.texto ?? e.estado}</div>
                     {e.comentario && <div className="text-xs text-slate-600">{e.comentario}</div>}
                     <div className="text-[11px] text-slate-400">{fechaHora(e.created_at)}{e.usuario?.nombre ? ` · ${e.usuario.nombre}` : ''}</div>
                     {e.notificado_at && <div className="flex items-center gap-1 text-[10px] text-teal-600"><Mail size={10} /> Aviso enviado por correo</div>}
@@ -205,7 +224,13 @@ function Acciones({ r, accion, catalogos, onCancelar, onHecho }: {
   const [valores, setValores] = useState<Record<number, string>>(() => Object.fromEntries(items.map((i) => [i.id, i.valor_unitario != null ? String(Math.round(Number(i.valor_unitario))) : i.valor_unitario_estimado != null ? String(Math.round(Number(i.valor_unitario_estimado))) : ''])))
   // OC
   const plazo = r.cotizacion?.plazo_entrega_dias ?? catalogos.tiposGestion.find((t) => t.nombre === r.urgencia)?.dias_esperados ?? 0
-  const [oc, setOc] = useState({ numero_oc: '', fecha_envio_oc: hoyBogota(), fecha_entrega_acordada: sumarDiasISO(hoyBogota(), plazo) })
+  const [oc, setOc] = useState({ fecha_envio_oc: hoyBogota(), fecha_entrega_acordada: sumarDiasISO(hoyBogota(), plazo) })
+  const [siguienteOC, setSiguienteOC] = useState<string>('')
+  const { perfil } = useAuth()
+  useEffect(() => {
+    if (accion.tipo !== 'oc') return
+    supabase.from('parametros').select('valor').eq('clave', 'oc_ultimo').maybeSingle().then(({ data }) => setSiguienteOC(data ? String(Number(data.valor) + 1) : ''))
+  }, [accion.tipo])
   // recepción
   const [bodegas, setBodegas] = useState<{ id: number; nombre: string }[]>([])
   const [productos, setProductos] = useState<{ id: number; codigo: string; descripcion: string; unidad: string }[]>([])
@@ -247,7 +272,18 @@ function Acciones({ r, accion, catalogos, onCancelar, onHecho }: {
       res = await supabase.rpc('req_cotizar', { p_id: r.id, p: { proveedor_id: cot.proveedor_id, fecha: cot.fecha, plazo_entrega_dias: cot.plazo, forma_pago: cot.forma_pago, validez_dias: cot.validez, observaciones: cot.observaciones, items: items.map((i) => ({ id: i.id, valor_unitario: valores[i.id] || null })) } })
       msg = 'Cotización registrada.'
     } else if (accion.tipo === 'oc') {
-      res = await supabase.rpc('req_emitir_oc', { p_id: r.id, p: oc }); msg = `OC ${oc.numero_oc} emitida y registrada en el control de compras (Etapa 2).`
+      res = await supabase.rpc('req_emitir_oc', { p_id: r.id, p: oc })
+      if (!res.error) {
+        try {
+          const dest = await enviarOCProveedor(r.id, perfil?.nombre ?? '')
+          msg = `Orden de compra emitida, registrada en el control CS-F-006 (Etapa 2) y enviada al proveedor: ${dest}.`
+        } catch (e) {
+          setOcupado(false)
+          notify(`La OC se emitió y quedó registrada, pero no se pudo enviar al proveedor: ${(e as Error).message} Puede reenviarla con «Reenviar OC al proveedor».`, 'warning')
+          onHecho('')
+          return
+        }
+      }
     } else if (accion.tipo === 'recibir') {
       res = await supabase.rpc('req_recibir', { p_id: r.id, p: { ...rec, items: items.map((i) => ({ id: i.id, cantidad: recItems[i.id]?.cantidad || 0, producto_id: recItems[i.id]?.producto_id || null })) } })
       msg = 'Recepción registrada: entradas cargadas al inventario.'
@@ -312,10 +348,14 @@ function Acciones({ r, accion, catalogos, onCancelar, onHecho }: {
 
       {accion.tipo === 'oc' && (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <Campo etiqueta="N° orden de compra" requerido ancho><input autoFocus className={CLASE_CAMPO} value={oc.numero_oc} onChange={(e) => setOc({ ...oc, numero_oc: e.target.value })} /></Campo>
+          <div className="rounded-xl bg-brand-50 px-4 py-3 sm:col-span-2">
+            <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">N° de orden de compra (consecutivo automático)</div>
+            <div className="text-2xl font-bold tabular-nums text-brand">{siguienteOC || '…'}</div>
+            <div className="text-[11px] text-slate-500">Se confirma al emitir; si otra OC se emite al mismo tiempo, toma el siguiente número libre.</div>
+          </div>
           <Campo etiqueta="Fecha de envío al proveedor"><input type="date" className={CLASE_CAMPO} value={oc.fecha_envio_oc} onChange={(e) => setOc({ ...oc, fecha_envio_oc: e.target.value, fecha_entrega_acordada: sumarDiasISO(e.target.value, plazo) })} /></Campo>
           <Campo etiqueta="Entrega acordada con el proveedor"><input type="date" className={CLASE_CAMPO} value={oc.fecha_entrega_acordada} onChange={(e) => setOc({ ...oc, fecha_entrega_acordada: e.target.value })} /></Campo>
-          <p className="text-xs text-slate-500 sm:col-span-2">Al emitir la OC se crea automáticamente el registro en <b>Control de OC (CS-F-006)</b> con las Etapas 1 y 2 diligenciadas: proveedor {r.cotizacion?.proveedor?.razon_social}, valor {moneda(r.cotizacion?.valor_total)}.</p>
+          <p className="text-xs text-slate-500 sm:col-span-2">Al confirmar: se crea el registro en <b>Control de OC (CS-F-006)</b> con las Etapas 1 y 2, y se envía al proveedor <b>{r.cotizacion?.proveedor?.razon_social}</b> un correo con la orden de compra en PDF (valor {moneda(r.cotizacion?.valor_total)}).</p>
         </div>
       )}
 

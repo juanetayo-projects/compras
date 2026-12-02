@@ -78,7 +78,7 @@ async function definicion(d: DatosCarta): Promise<any> {
         },
         layout: { hLineColor: BORDE, vLineColor: BORDE },
       },
-      { text: 'REGISTRO REEVALUACIÓN DEL PROVEEDOR', bold: true, color: 'white', fillColor: AZUL, alignment: 'center', margin: [0, 12, 0, 0], fontSize: 10 },
+      { margin: [0, 12, 0, 0], table: { widths: ['*'], body: [[{ text: 'REGISTRO REEVALUACIÓN DEL PROVEEDOR', bold: true, color: 'white', fillColor: AZUL, alignment: 'center', fontSize: 10, margin: [0, 3, 0, 3] }]] }, layout: 'noBorders' },
       {
         table: {
           widths: [150, '*'],
@@ -107,7 +107,7 @@ async function definicion(d: DatosCarta): Promise<any> {
           layout: { hLineColor: BORDE, vLineColor: BORDE },
         }, { width: '*', text: '' }],
       },
-      { text: 'REEVALUACIÓN', bold: true, color: 'white', fillColor: AZUL, alignment: 'center', margin: [0, 12, 0, 0], fontSize: 10 },
+      { margin: [0, 12, 0, 0], table: { widths: ['*'], body: [[{ text: 'REEVALUACIÓN', bold: true, color: 'white', fillColor: AZUL, alignment: 'center', fontSize: 10, margin: [0, 3, 0, 3] }]] }, layout: 'noBorders' },
       {
         table: {
           widths: [22, '*', 58, 42, 62],
@@ -139,7 +139,7 @@ async function definicion(d: DatosCarta): Promise<any> {
         },
         layout: { hLineColor: BORDE, vLineColor: BORDE },
       },
-      { text: 'PLAN DE MEJORA', bold: true, color: 'white', fillColor: AZUL, alignment: 'center', margin: [0, 12, 0, 0], fontSize: 10 },
+      { margin: [0, 12, 0, 0], table: { widths: ['*'], body: [[{ text: 'PLAN DE MEJORA', bold: true, color: 'white', fillColor: AZUL, alignment: 'center', fontSize: 10, margin: [0, 3, 0, 3] }]] }, layout: 'noBorders' },
       {
         table: { widths: ['*'], heights: [50], body: [[celda(d.planMejora || (cat === 'Cumple' ? 'No aplica.' : ''))]] },
         layout: { hLineColor: BORDE, vLineColor: BORDE },

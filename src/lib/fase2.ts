@@ -21,6 +21,7 @@ export type Requerimiento = {
   solicitante?: { nombre: string; email: string } | null
   items?: ItemReq[]
   cotizacion?: Cotizacion | null
+  adjuntos?: { count: number }[]
   oc?: { numero_oc: string | null; fecha_envio_oc: string | null; fecha_entrega_acordada_proveedor: string | null; fecha_entrega_servicio: string | null } | null
 }
 
@@ -35,11 +36,13 @@ export type EventoReq = { id: number; estado: string; comentario: string | null;
 export const SELECT_REQ = `*, solicitante:perfiles!requerimientos_solicitante_id_fkey(nombre, email),
   items:requerimiento_items(*, producto:productos(codigo, descripcion)),
   cotizacion:cotizaciones(*, proveedor:proveedores(razon_social, nit)),
-  oc:solicitudes!requerimientos_solicitud_id_fkey(numero_oc, fecha_envio_oc, fecha_entrega_acordada_proveedor, fecha_entrega_servicio)`
+  oc:solicitudes!requerimientos_solicitud_id_fkey(numero_oc, fecha_envio_oc, fecha_entrega_acordada_proveedor, fecha_entrega_servicio),
+  adjuntos:requerimiento_adjuntos(count)`
 
 // Para quien no es de compras (no puede leer proveedores ni el control F-006)
 export const SELECT_REQ_BASICO = `*, solicitante:perfiles!requerimientos_solicitante_id_fkey(nombre, email),
-  items:requerimiento_items(*, producto:productos(codigo, descripcion))`
+  items:requerimiento_items(*, producto:productos(codigo, descripcion)),
+  adjuntos:requerimiento_adjuntos(count)`
 
 export const ESTADOS: Record<EstadoReq, { texto: string; clase: string; paso: number; ayuda: string }> = {
   pendiente_aprobacion: { texto: 'Pendiente de aprobación', clase: 'bg-sky-50 text-sky-700 border-sky-200', paso: 1, ayuda: 'Espera la aprobación del líder del proceso' },
@@ -80,3 +83,5 @@ export async function avisar(requerimientoId: number) {
   const { error } = await supabase.functions.invoke('notificar-solicitud', { body: { requerimientoId } })
   if (error) console.warn('No se pudo enviar el aviso por correo', error)
 }
+
+export const nAdjuntos = (r: Requerimiento) => r.adjuntos?.[0]?.count ?? 0

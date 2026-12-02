@@ -7,7 +7,7 @@ import { esAdmin, esCompras } from '../lib/authContext'
 import { leerTodo, useCatalogos } from '../hooks/useCatalogos'
 import { fechaCorta, moneda } from '../lib/formato'
 import { exportarExcel } from '../lib/exportar'
-import { ESTADOS, SELECT_REQ, SELECT_REQ_BASICO, semaforo, valorCotizado, valorEstimado, type EstadoReq, type Requerimiento } from '../lib/fase2'
+import { ESTADOS, SELECT_REQ, SELECT_REQ_BASICO, nAdjuntos, semaforo, valorCotizado, valorEstimado, type EstadoReq, type Requerimiento } from '../lib/fase2'
 import {
   Badge, Boton, CLASE_CAMPO, ConLateral, ContadorCircular, FilasEstado, FilterBar, PageHeader, Paginador, PanelIndicadores, TableHead, TableShell, filaZebra, type IndicadorItem,
 } from '../components/ui'
@@ -150,7 +150,8 @@ export default function BandejaSolicitudes({ modo }: { modo: ModoBandeja }) {
                 const items = r.items ?? []
                 return (
                   <tr key={r.id} className={filaZebra(i, true)} onClick={() => setVerId(r.id)}>
-                    <td className="px-3 py-2 font-mono text-xs font-semibold text-brand">{r.consecutivo}</td>
+                    <td className="px-3 py-2 font-mono text-xs font-semibold text-brand">{r.consecutivo}
+                      {nAdjuntos(r) > 0 && <div title={`${nAdjuntos(r)} documento(s) soporte`} className="mt-0.5 font-sans text-[11px] font-normal text-slate-500">📎 {nAdjuntos(r)}</div>}</td>
                     <td className="whitespace-nowrap px-3 py-2 text-xs">{fechaCorta(r.fecha.slice(0, 10))}</td>
                     {modo !== 'mias' && <td className="max-w-[220px] px-3 py-2"><div className="truncate">{r.solicitante?.nombre}</div><div className="truncate text-xs text-slate-500">{r.proceso}</div></td>}
                     <td className="max-w-[260px] px-3 py-2"><div className="truncate text-slate-800" title={items.map((x) => x.descripcion).join(', ')}>{items[0]?.descripcion}{items.length > 1 && <span className="text-slate-400"> +{items.length - 1}</span>}</div>

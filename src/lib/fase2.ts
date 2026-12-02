@@ -1,5 +1,6 @@
 // Fase 2 · Portal de solicitudes de compra (requerimientos), aprobación, cotización, OC, recepción
 import { diasEntre } from './formato'
+import { supabase } from './supabase'
 import { hoyBogota } from './fechas'
 
 export type EstadoReq =
@@ -29,7 +30,7 @@ export type Cotizacion = {
   proveedor?: { razon_social: string; nit: string } | null
 }
 
-export type EventoReq = { id: number; estado: string; comentario: string | null; created_at: string; usuario?: { nombre: string } | null }
+export type EventoReq = { id: number; estado: string; comentario: string | null; created_at: string; notificado_at: string | null; usuario?: { nombre: string } | null }
 
 export const SELECT_REQ = `*, solicitante:perfiles!requerimientos_solicitante_id_fkey(nombre, email),
   items:requerimiento_items(*, producto:productos(codigo, descripcion)),
@@ -73,3 +74,9 @@ export function semaforo(desde: string | null | undefined, diasMeta: number | un
 
 /** Mensaje de error legible de una función RPC */
 export const errorRpc = (e: { message?: string } | null) => (e?.message ?? 'Error desconocido').replace(/^.*?ERROR:\s*/, '')
+
+/** Envía por correo los avisos de los eventos pendientes de la solicitud (no bloquea la pantalla) */
+export async function avisar(requerimientoId: number) {
+  const { error } = await supabase.functions.invoke('notificar-solicitud', { body: { requerimientoId } })
+  if (error) console.warn('No se pudo enviar el aviso por correo', error)
+}

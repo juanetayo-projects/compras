@@ -5,7 +5,7 @@ import { useAlert } from '../lib/alerts'
 import { useAuth } from '../hooks/useAuth'
 import { hoyBogota, sumarDiasISO } from '../lib/fechas'
 import { moneda } from '../lib/formato'
-import { UNIDADES, errorRpc, type Requerimiento } from '../lib/fase2'
+import { UNIDADES, avisar, errorRpc, type Requerimiento } from '../lib/fase2'
 import type { Catalogos } from '../hooks/useCatalogos'
 import { Boton, CLASE_CAMPO, Campo, CampoMoneda, Modal, SelectBuscable } from './ui'
 
@@ -65,7 +65,8 @@ export default function RequerimientoForm({ abierto, editar, catalogos, onClose,
     })
     setGuardando(false)
     if (error) return notify(errorRpc(error), 'error')
-    notify(editar ? 'Solicitud corregida y enviada de nuevo a aprobación.' : 'Solicitud enviada a aprobación.', 'success')
+    avisar(data as number)
+    notify(editar ? 'Solicitud corregida y enviada de nuevo a aprobación.' : 'Solicitud enviada a aprobación. Se avisó por correo al aprobador.', 'success')
     onGuardado(data as number)
   }
 

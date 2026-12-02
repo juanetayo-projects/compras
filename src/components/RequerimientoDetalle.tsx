@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Check, X, Undo2, Ban, Pencil, FileText, Truck, PackageCheck, ThumbsUp, ThumbsDown, Clock, Plus } from 'lucide-react'
+import { Check, X, Undo2, Ban, Pencil, FileText, Truck, PackageCheck, ThumbsUp, ThumbsDown, Clock, Plus, Mail } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { useAlert } from '../lib/alerts'
 import { useAuth } from '../hooks/useAuth'
 import { esCompras } from '../lib/authContext'
 import { hoyBogota, sumarDiasISO } from '../lib/fechas'
 import { fechaCorta, moneda } from '../lib/formato'
-import { ESTADOS, PASOS_REQ, SELECT_REQ, SELECT_REQ_BASICO, errorRpc, valorCotizado, valorEstimado, type EventoReq, type Requerimiento } from '../lib/fase2'
+import { ESTADOS, PASOS_REQ, SELECT_REQ, SELECT_REQ_BASICO, avisar, errorRpc, valorCotizado, valorEstimado, type EventoReq, type Requerimiento } from '../lib/fase2'
 import type { Catalogos } from '../hooks/useCatalogos'
 import { Badge, Boton, CLASE_CAMPO, Campo, CampoMoneda, Modal, SelectBuscable, Spinner } from './ui'
 
@@ -28,7 +28,7 @@ export default function RequerimientoDetalle({ id, puedeAprobar, catalogos, onCl
     if (!id) return
     const [a, b] = await Promise.all([
       supabase.from('requerimientos').select(compras ? SELECT_REQ : SELECT_REQ_BASICO).eq('id', id).single(),
-      supabase.from('requerimiento_eventos').select('id, estado, comentario, created_at, usuario:perfiles(nombre)').eq('requerimiento_id', id).order('created_at'),
+      supabase.from('requerimiento_eventos').select('id, estado, comentario, created_at, notificado_at, usuario:perfiles(nombre)').eq('requerimiento_id', id).order('created_at'),
     ])
     if (a.error) { notify(errorRpc(a.error), 'error'); return }
     setR(a.data as unknown as Requerimiento)
@@ -39,6 +39,7 @@ export default function RequerimientoDetalle({ id, puedeAprobar, catalogos, onCl
   async function hecho(msg: string) {
     setAccion(null)
     notify(msg, 'success')
+    if (id) await avisar(id)
     await cargar()
     onCambio()
   }
@@ -167,6 +168,7 @@ export default function RequerimientoDetalle({ id, puedeAprobar, catalogos, onCl
                     <div className="text-xs font-semibold text-slate-800">{ev?.texto ?? e.estado}</div>
                     {e.comentario && <div className="text-xs text-slate-600">{e.comentario}</div>}
                     <div className="text-[11px] text-slate-400">{fechaHora(e.created_at)}{e.usuario?.nombre ? ` · ${e.usuario.nombre}` : ''}</div>
+                    {e.notificado_at && <div className="flex items-center gap-1 text-[10px] text-teal-600"><Mail size={10} /> Aviso enviado por correo</div>}
                   </li>
                 )
               })}

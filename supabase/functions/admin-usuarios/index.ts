@@ -14,7 +14,21 @@ const CORS = {
 const json = (s: number, b: unknown) =>
   new Response(JSON.stringify(b), { status: s, headers: { ...CORS, 'Content-Type': 'application/json' } })
 
-const ROLES = ['administrador', 'coordinador', 'auxiliar']
+const ROLES = ['administrador', 'coordinador', 'auxiliar', 'solicitante']
+
+// Datos de solicitante / aprobador (Fase 2)
+type Extra = { proceso?: string | null; sede?: string | null; puede_aprobar?: boolean; procesos_aprueba?: string[] }
+const extra = (b: Extra) => ({ proceso: b.proceso || null, sede: b.sede || null, puede_aprobar: !!b.puede_aprobar })
+// deno-lint-ignore no-explicit-any
+async function guardarAprobacion(admin: any, id: string, b: Extra) {
+  await admin.from('aprobadores_procesos').delete().eq('perfil_id', id)
+  const procesos = b.puede_aprobar ? [...new Set((b.procesos_aprueba ?? []).filter(Boolean))] : []
+  if (procesos.length) {
+    const { error } = await admin.from('aprobadores_procesos').insert(procesos.map((proceso) => ({ perfil_id: id, proceso })))
+    if (error) return error.message
+  }
+  return null
+}
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS })
@@ -39,13 +53,15 @@ Deno.serve(async (req) => {
     const { data, error } = await admin.auth.admin.createUser({ email, password, email_confirm: true })
     if (error) return json(400, { error: error.message })
     const { error: perfilError } = await admin.from('perfiles').insert({
-      id: data.user.id, email, nombre, rol,
+      id: data.user.id, email, nombre, rol, ...extra(body),
     })
     if (perfilError) {
       // No dejar un usuario de acceso sin perfil
       await admin.auth.admin.deleteUser(data.user.id)
       return json(400, { error: perfilError.message })
     }
+    const errApr = await guardarAprobacion(admin, data.user.id, body)
+    if (errApr) return json(400, { error: errApr })
     return json(200, { ok: true, id: data.user.id })
   }
 
@@ -63,9 +79,11 @@ Deno.serve(async (req) => {
       if (error) return json(400, { error: error.message })
     }
     const { error } = await admin.from('perfiles').update({
-      email, nombre, rol,
+      email, nombre, rol, ...extra(body),
     }).eq('id', id)
     if (error) return json(400, { error: error.message })
+    const errApr = await guardarAprobacion(admin, id, body)
+    if (errApr) return json(400, { error: errApr })
     return json(200, { ok: true })
   }
 

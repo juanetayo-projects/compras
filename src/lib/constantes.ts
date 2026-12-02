@@ -1,16 +1,18 @@
 // Reglas del formato RED-GCS-F-006 / F-012 / F-014 (Compras y Suministros)
 
-export type Rol = 'administrador' | 'coordinador' | 'auxiliar'
-export const ROLES: Rol[] = ['administrador', 'coordinador', 'auxiliar']
+export type Rol = 'administrador' | 'coordinador' | 'auxiliar' | 'solicitante'
+export const ROLES: Rol[] = ['administrador', 'coordinador', 'auxiliar', 'solicitante']
 export const ROLES_LABEL: Record<Rol, string> = {
   administrador: 'Administrador',
   coordinador: 'Coordinador de compras',
   auxiliar: 'Auxiliar de compras',
+  solicitante: 'Solicitante',
 }
 export const ROLES_DESCRIPCION: Record<Rol, string> = {
   administrador: 'Acceso total, incluidos usuarios.',
   coordinador: 'Etapas 1-3, calificación de proveedores, reevaluación, envío de cartas y catálogos.',
-  auxiliar: 'Registra y actualiza las etapas 1-3 de las solicitudes y los proveedores.',
+  auxiliar: 'Registra y actualiza las etapas 1-3, cotizaciones, OC, recepciones e inventario.',
+  solicitante: 'Colaborador que crea solicitudes de compra y confirma la recepción; si se autoriza, aprueba las de sus procesos.',
 }
 
 export const MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre']

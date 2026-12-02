@@ -1,31 +1,40 @@
 import { useState, type ReactNode } from 'react'
 import { NavLink, useLocation } from 'react-router-dom'
 import {
-  LayoutDashboard, ClipboardList, Star, FileBadge2, Building2, Users, Settings2, ChevronDown, LogOut, User, KeyRound,
+  LayoutDashboard, ClipboardList, Star, FileBadge2, Building2, Users, Settings2, ChevronDown, LogOut, User, KeyRound, FilePlus2, ShieldCheck, ShoppingCart, Boxes,
 } from 'lucide-react'
 import { useAuth } from '../hooks/useAuth'
 import { supabase } from '../lib/supabase'
 import { ROLES_LABEL } from '../lib/constantes'
-import { esAdmin, esCoordinador } from '../lib/authContext'
+import { esAdmin, esAprobador, esCompras, esCoordinador } from '../lib/authContext'
 import { useTablasAlAlto } from '../lib/tablasAlAlto'
 import CambiarPassword from './CambiarPassword'
 
-type ItemNav = { to: string; label: string; icon: typeof LayoutDashboard; visible?: 'coordinador' | 'admin' }
+type ItemNav = { to: string; label: string; icon: typeof LayoutDashboard; visible?: 'compras' | 'coordinador' | 'admin' | 'aprobador' }
 
 const GRUPOS: { titulo: string; items: ItemNav[] }[] = [
   {
-    titulo: 'Operación',
+    titulo: 'Mis compras',
     items: [
-      { to: '/', label: 'Dashboard', icon: LayoutDashboard },
-      { to: '/solicitudes', label: 'Solicitudes de compra', icon: ClipboardList },
-      { to: '/proveedores', label: 'Proveedores', icon: Building2 },
+      { to: '/', label: 'Dashboard', icon: LayoutDashboard, visible: 'compras' },
+      { to: '/mis-solicitudes', label: 'Mis solicitudes', icon: FilePlus2 },
+      { to: '/aprobaciones', label: 'Aprobaciones', icon: ShieldCheck, visible: 'aprobador' },
+    ],
+  },
+  {
+    titulo: 'Gestión de compras',
+    items: [
+      { to: '/gestion-solicitudes', label: 'Gestión de solicitudes', icon: ShoppingCart, visible: 'compras' },
+      { to: '/solicitudes', label: 'Control de OC (CS-F-006)', icon: ClipboardList, visible: 'compras' },
+      { to: '/inventario', label: 'Inventario', icon: Boxes, visible: 'compras' },
+      { to: '/proveedores', label: 'Proveedores', icon: Building2, visible: 'compras' },
     ],
   },
   {
     titulo: 'Seguimiento a proveedores',
     items: [
-      { to: '/calificaciones', label: 'Calificación por OC', icon: Star },
-      { to: '/reevaluacion', label: 'Reevaluación semestral', icon: FileBadge2 },
+      { to: '/calificaciones', label: 'Calificación por OC', icon: Star, visible: 'compras' },
+      { to: '/reevaluacion', label: 'Reevaluación semestral', icon: FileBadge2, visible: 'compras' },
     ],
   },
   {
@@ -44,7 +53,7 @@ export default function Shell({ children }: { children: ReactNode }) {
   const location = useLocation()
   useTablasAlAlto(location.pathname)
 
-  const visible = (i: ItemNav) => !i.visible || (i.visible === 'admin' ? esAdmin(perfil) : esCoordinador(perfil))
+  const visible = (i: ItemNav) => !i.visible || { admin: esAdmin, coordinador: esCoordinador, compras: esCompras, aprobador: esAprobador }[i.visible](perfil)
   const linkClase = ({ isActive }: { isActive: boolean }) =>
     `flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition ${isActive ? 'bg-white font-medium text-brand shadow' : 'text-white/85 hover:bg-white/10'}`
 

@@ -8,6 +8,9 @@ export type Perfil = {
   nombre: string
   rol: Rol
   activo: boolean
+  proceso: string | null
+  sede: string | null
+  puede_aprobar: boolean
 }
 
 export type AuthCtx = {
@@ -27,3 +30,7 @@ export const Ctx = createContext<AuthCtx>({
 
 export const esCoordinador = (p: Perfil | null) => p?.rol === 'administrador' || p?.rol === 'coordinador'
 export const esAdmin = (p: Perfil | null) => p?.rol === 'administrador'
+/** Equipo de compras: administrador, coordinador y auxiliar */
+export const esCompras = (p: Perfil | null) => !!p && p.rol !== 'solicitante'
+/** Puede aprobar solicitudes (de los procesos asignados) */
+export const esAprobador = (p: Perfil | null) => esAdmin(p) || !!p?.puede_aprobar

@@ -42,6 +42,10 @@ const PLANTILLAS: Record<string, (c: { comentario: string }) => Plantilla> = {
   cerrada: (c) => ({ asunto: c.comentario.startsWith('Recibido NO conforme') ? 'No conformidad en una compra' : 'Compra recibida a satisfacción',
     titulo: c.comentario.startsWith('Recibido NO conforme') ? 'El solicitante reportó una no conformidad' : 'Compra cerrada a satisfacción',
     color: c.comentario.startsWith('Recibido NO conforme') ? '#E11D48' : '#059669', mensaje: esc(c.comentario), boton: 'Ver la solicitud', ruta: '/gestion-solicitudes', para: 'compras' }),
+  // Acuse de recibo al solicitante (se envía junto con el aviso al aprobador)
+  acuse: (c) => ({ asunto: c.comentario === 'Solicitud creada' ? 'Recibimos su solicitud de compra' : 'Su solicitud corregida fue reenviada',
+    titulo: c.comentario === 'Solicitud creada' ? 'Solicitud registrada' : 'Solicitud reenviada a aprobación', color: '#0D2D6B',
+    mensaje: 'Su solicitud quedó registrada y fue enviada al aprobador de su proceso. Le avisaremos por correo cada vez que cambie de estado.', boton: 'Seguir mi solicitud', ruta: '/mis-solicitudes', para: 'solicitante' }),
   anulada: (c) => ({ asunto: 'Solicitud de compra anulada', titulo: 'Solicitud anulada', color: '#64748B',
     mensaje: `La solicitud fue anulada. Motivo: «${esc(c.comentario)}».`, boton: 'Ver la solicitud', ruta: '/mis-solicitudes', para: 'solicitante' }),
 }
@@ -59,7 +63,7 @@ Deno.serve(async (req) => {
   if (!visible) return json(404, { error: 'Solicitud no encontrada' })
 
   const { data: r } = await admin.from('requerimientos')
-    .select('*, solicitante:perfiles!requerimientos_solicitante_id_fkey(nombre, email), items:requerimiento_items(descripcion, cantidad, unidad, valor_unitario_estimado, valor_unitario, orden)')
+    .select('*, solicitante:perfiles!requerimientos_solicitante_id_fkey(nombre, email), items:requerimiento_items(descripcion, especificacion, cantidad, unidad, valor_unitario_estimado, valor_unitario, orden), adjuntos:requerimiento_adjuntos(nombre)')
     .eq('id', requerimientoId).single()
   const hace30 = new Date(Date.now() - 30 * 60_000).toISOString()
   const { data: eventos } = await admin.from('requerimiento_eventos').select('id, estado, comentario, created_at, usuario:perfiles(nombre)')
@@ -89,19 +93,22 @@ Deno.serve(async (req) => {
   const items = [...(r.items ?? [])].sort((a, b) => a.orden - b.orden)
   const total = items.reduce((a, i) => a + Number(i.cantidad) * Number(i.valor_unitario ?? i.valor_unitario_estimado ?? 0), 0)
   const filas = items.slice(0, 10).map((i, n) => `<tr style="background:${n % 2 ? '#F7F9FD' : '#fff'}">
-      <td style="padding:6px 10px;font-size:13px;color:#334155;border-top:1px solid #E2E8F0">${esc(i.descripcion)}</td>
+      <td style="padding:6px 10px;font-size:13px;color:#334155;border-top:1px solid #E2E8F0"><b>${esc(i.descripcion)}</b>${i.especificacion ? `<div style="font-size:12px;color:#64748B">${esc(i.especificacion)}</div>` : ''}</td>
       <td style="padding:6px 10px;font-size:13px;text-align:right;white-space:nowrap;border-top:1px solid #E2E8F0">${Number(i.cantidad)} ${esc(i.unidad)}</td></tr>`).join('')
     + (items.length > 10 ? `<tr><td colspan="2" style="padding:6px 10px;font-size:12px;color:#64748B">… y ${items.length - 10} ítems más</td></tr>` : '')
 
   let enviados = 0
   for (const e of eventos) {
     const fab = PLANTILLAS[e.estado]
-    if (!fab) { await admin.from('requerimiento_eventos').update({ notificado_at: new Date().toISOString() }).eq('id', e.id); continue }
-    const p = fab({ comentario: e.comentario ?? '' })
-    const destinos = await correos(p.para)
     // Marca primero (evita duplicados si dos llamadas llegan a la vez)
     const { data: marcado } = await admin.from('requerimiento_eventos').update({ notificado_at: new Date().toISOString() }).eq('id', e.id).is('notificado_at', null).select('id')
-    if (!marcado?.length || !destinos.length) continue
+    if (!fab || !marcado?.length) continue
+    const plantillas = [fab({ comentario: e.comentario ?? '' })]
+    if (e.estado === 'pendiente_aprobacion' && e.comentario !== 'Solicitud modificada') plantillas.push(PLANTILLAS.acuse({ comentario: e.comentario ?? '' }))
+    let fallo = false
+    for (const p of plantillas) {
+    const destinos = await correos(p.para)
+    if (!destinos.length) continue
 
     const html = `<!doctype html><html lang="es"><head><meta charset="utf-8"/></head>
 <body style="margin:0;background:#E4E9F3;font-family:'Segoe UI',Arial,sans-serif;color:#1f2937">
@@ -125,6 +132,7 @@ Deno.serve(async (req) => {
     <div style="font-size:12px;font-weight:700;color:#0D2D6B;text-transform:uppercase;letter-spacing:.05em;margin:16px 0 6px">Ítems (${items.length})</div>
     <table width="100%" cellpadding="0" cellspacing="0" style="border:1px solid #E2E8F0;border-radius:10px;overflow:hidden">${filas}</table>
     <div style="font-size:12px;color:#64748B;margin-top:10px">Justificación: ${esc(r.justificacion)}</div>
+    ${(r.adjuntos ?? []).length ? `<div style="font-size:12px;color:#64748B;margin-top:4px">📎 ${(r.adjuntos ?? []).length} documento(s) soporte adjunto(s) en la app</div>` : ''}
   </td></tr>
   <tr><td align="center" style="padding:20px 26px 26px">
     <a href="${APP}${p.ruta}" style="display:inline-block;background:#0D2D6B;color:#fff;text-decoration:none;font-weight:600;font-size:14px;padding:12px 26px;border-radius:10px">${esc(p.boton)}</a>
@@ -142,7 +150,9 @@ Deno.serve(async (req) => {
     await admin.from('envios_correo').insert({ requerimiento_id: r.id, destinatarios: destinos.join(', '), asunto, estado: resp.ok ? 'enviado' : 'error',
       detalle: resp.ok ? cuerpo?.id ?? null : JSON.stringify(cuerpo).slice(0, 500), enviado_por: user.id })
     if (resp.ok) enviados++
-    else await admin.from('requerimiento_eventos').update({ notificado_at: null }).eq('id', e.id) // permite reintentar
+    else fallo = true
+    }
+    if (fallo) await admin.from('requerimiento_eventos').update({ notificado_at: null }).eq('id', e.id) // permite reintentar
   }
   return json(200, { ok: true, enviados })
 })

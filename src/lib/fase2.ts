@@ -8,7 +8,7 @@ export type EstadoReq =
   | 'recibida_parcial' | 'recibida' | 'cerrada' | 'anulada'
 
 export type ItemReq = {
-  id: number; requerimiento_id: number; producto_id: number | null; descripcion: string; cantidad: number; unidad: string
+  id: number; requerimiento_id: number; producto_id: number | null; descripcion: string; especificacion: string | null; cantidad: number; unidad: string
   valor_unitario_estimado: number | null; valor_unitario: number | null; cantidad_recibida: number; orden: number
   producto?: { codigo: string; descripcion: string } | null
 }

@@ -9,6 +9,7 @@ import { fechaCorta, moneda } from '../lib/formato'
 import { ESTADOS, PASOS_REQ, SELECT_REQ, SELECT_REQ_BASICO, avisar, errorRpc, valorCotizado, valorEstimado, type EventoReq, type Requerimiento } from '../lib/fase2'
 import type { Catalogos } from '../hooks/useCatalogos'
 import { Badge, Boton, CLASE_CAMPO, Campo, CampoMoneda, Modal, SelectBuscable, Spinner } from './ui'
+import Adjuntos from './Adjuntos'
 
 const fechaHora = (v: string) => new Date(v).toLocaleString('es-CO', { dateStyle: 'medium', timeStyle: 'short' })
 
@@ -73,7 +74,7 @@ export default function RequerimientoDetalle({ id, puedeAprobar, catalogos, onCl
   return (
     <Modal open onClose={onClose} ancho="max-w-6xl" titulo={r ? `Solicitud ${r.consecutivo}` : 'Solicitud'} pie={botones}>
       {!r ? <div className="flex justify-center py-16"><Spinner className="h-7 w-7" /></div> : (
-        <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_280px]">
+        <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_300px]">
           <div className="min-w-0 space-y-3">
             {/* Pasos */}
             <ol className="flex flex-wrap items-center gap-1 rounded-2xl bg-slate-50 p-2">
@@ -105,13 +106,14 @@ export default function RequerimientoDetalle({ id, puedeAprobar, catalogos, onCl
               <table className="w-full table-fixed text-sm">
                 <colgroup><col className="w-8" /><col /><col className="w-20" /><col className="w-24" /><col className="w-28" /><col className="w-28" /><col className="w-24" /></colgroup>
                 <thead className="bg-brand text-[11px] uppercase tracking-wide text-white">
-                  <tr className="[&>th]:px-2.5 [&>th]:py-2 [&>th]:text-left"><th>#</th><th>Ítem</th><th className="!text-right">Cant.</th><th>Unidad</th><th className="!text-right">V. estimado</th><th className="!text-right">V. cotizado</th><th className="!text-right">Recibido</th></tr>
+                  <tr className="[&>th]:px-2.5 [&>th]:py-2 [&>th]:text-left"><th>#</th><th>Producto o servicio · especificación</th><th className="!text-right">Cant.</th><th>Unidad</th><th className="!text-right">V. estimado</th><th className="!text-right">V. cotizado</th><th className="!text-right">Recibido</th></tr>
                 </thead>
                 <tbody>
                   {items.map((i, n) => (
                     <tr key={i.id} className={`border-t border-slate-100 ${n % 2 ? 'bg-[#F7F9FD]' : ''}`}>
                       <td className="px-2.5 py-1.5 text-xs text-slate-400">{n + 1}</td>
-                      <td className="px-2.5 py-1.5"><div className="truncate" title={i.descripcion}>{i.descripcion}</div>{i.producto && <div className="text-[11px] text-slate-400">{i.producto.codigo}</div>}</td>
+                      <td className="px-2.5 py-1.5"><div className="truncate font-medium text-slate-800" title={i.descripcion}>{i.descripcion}</div>
+                        {(i.especificacion || i.producto) && <div className="truncate text-[11px] text-slate-500" title={i.especificacion ?? ''}>{i.especificacion}{i.especificacion && i.producto ? ' · ' : ''}{i.producto && <span className="text-emerald-600">{i.producto.codigo}</span>}</div>}</td>
                       <td className="px-2.5 py-1.5 text-right tabular-nums">{Number(i.cantidad)}</td>
                       <td className="px-2.5 py-1.5 text-xs">{i.unidad}</td>
                       <td className="px-2.5 py-1.5 text-right text-xs tabular-nums">{moneda(i.valor_unitario_estimado)}</td>
@@ -155,8 +157,12 @@ export default function RequerimientoDetalle({ id, puedeAprobar, catalogos, onCl
             )}
           </div>
 
+          <aside className="space-y-3">
+          <Adjuntos requerimientoId={r.id}
+            puedeSubir={compras || (esDueno && !['cerrada', 'anulada', 'rechazada'].includes(r.estado))}
+            puedeBorrar={compras || (esDueno && ['pendiente_aprobacion', 'devuelta'].includes(r.estado))} />
           {/* Línea de tiempo */}
-          <aside className="rounded-2xl border border-slate-200 p-3">
+          <div className="rounded-2xl border border-slate-200 p-3">
             <div className="mb-2 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-slate-600"><Clock size={13} /> Seguimiento</div>
             <p className="mb-3 rounded-xl bg-brand-50 p-2 text-xs text-brand">{est!.ayuda}</p>
             <ol className="relative space-y-3 border-l-2 border-slate-200 pl-4">
@@ -173,6 +179,7 @@ export default function RequerimientoDetalle({ id, puedeAprobar, catalogos, onCl
                 )
               })}
             </ol>
+          </div>
           </aside>
         </div>
       )}

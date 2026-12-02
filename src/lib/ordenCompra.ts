@@ -141,3 +141,35 @@ export async function enviarOCProveedor(requerimientoId: number, comprador: stri
   if (data?.error) throw new Error(data.error)
   return data.destinatarios as string
 }
+
+/** PDF de la OC como URL local (para la vista previa) */
+export async function ocBlobUrl(d: DatosOC): Promise<string> {
+  const pm = await pdfMake()
+  const blob: Blob = await pm.createPdf(await definicion(d)).getBlob()
+  return URL.createObjectURL(blob)
+}
+
+export type VistaCorreoOC = { asunto: string; html: string; destinatarios: string; copia: string }
+
+/** Correo tal como lo recibirá el proveedor (lo arma la Edge Function, sin enviarlo) */
+export async function vistaPreviaCorreoOC(requerimientoId: number): Promise<VistaCorreoOC> {
+  const { data, error } = await supabase.functions.invoke('enviar-oc-proveedor', { body: { requerimientoId, vistaPrevia: true } })
+  if (error) {
+    const detalle = await (error as { context?: Response }).context?.json?.().catch(() => null)
+    throw new Error(detalle?.error ?? error.message)
+  }
+  if (data?.error) throw new Error(data.error)
+  return data as VistaCorreoOC
+}
+
+/** Envía el correo con el PDF ya generado */
+export async function enviarCorreoOC(requerimientoId: number, pdfBase64: string, archivo: string): Promise<string> {
+  const { data, error } = await supabase.functions.invoke('enviar-oc-proveedor', { body: { requerimientoId, pdfBase64, archivo } })
+  if (error) {
+    const detalle = await (error as { context?: Response }).context?.json?.().catch(() => null)
+    const estado = (error as { context?: Response }).context?.status
+    throw new Error(`${detalle?.error ?? error.message}${estado ? ` (HTTP ${estado})` : ''}`)
+  }
+  if (data?.error) throw new Error(data.error)
+  return data.destinatarios as string
+}

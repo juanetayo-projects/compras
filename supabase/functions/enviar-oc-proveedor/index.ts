@@ -1,7 +1,8 @@
 import { createClient } from 'jsr:@supabase/supabase-js@2'
 
 // Envía la orden de compra al proveedor (Resend) con el PDF generado en la app.
-// Solo el equipo de compras. Body: { requerimientoId, pdfBase64, archivo }
+// Solo el equipo de compras. Body: { requerimientoId, pdfBase64, archivo } o { requerimientoId, vistaPrevia: true }
+// En vista previa devuelve { asunto, html, destinatarios, copia } sin enviar nada.
 const CORS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
@@ -24,8 +25,8 @@ Deno.serve(async (req) => {
   const { data: perfil } = await admin.from('perfiles').select('nombre, email, rol, activo').eq('id', user.id).single()
   if (!perfil?.activo || !['administrador', 'coordinador', 'auxiliar'].includes(perfil.rol)) return json(403, { error: 'Solo el equipo de compras envía órdenes de compra' })
 
-  const { requerimientoId, pdfBase64, archivo } = await req.json().catch(() => ({}))
-  if (typeof pdfBase64 !== 'string' || pdfBase64.length < 1000 || pdfBase64.length > 8_000_000) return json(400, { error: 'PDF de la orden de compra inválido' })
+  const { requerimientoId, pdfBase64, archivo, vistaPrevia } = await req.json().catch(() => ({}))
+  if (!vistaPrevia && (typeof pdfBase64 !== 'string' || pdfBase64.length < 1000 || pdfBase64.length > 8_000_000)) return json(400, { error: 'PDF de la orden de compra inválido' })
 
   const { data: r } = await admin.from('requerimientos')
     .select('*, items:requerimiento_items(descripcion, especificacion, cantidad, unidad, valor_unitario, orden), cotizacion:cotizaciones(forma_pago, valor_total, proveedor:proveedores(*)), oc:solicitudes!requerimientos_solicitud_id_fkey(numero_oc, fecha_envio_oc, fecha_entrega_acordada_proveedor)')
@@ -33,11 +34,11 @@ Deno.serve(async (req) => {
   if (!r?.oc?.numero_oc) return json(400, { error: 'La solicitud no tiene una orden de compra emitida' })
   const prov = r.cotizacion?.proveedor
   const destinos = [prov?.correo, ...String(prov?.correo_copia ?? '').split(/[;,]/)].map((c) => String(c ?? '').trim().toLowerCase()).filter((c) => EMAIL_RE.test(c))
-  if (!destinos.length) return json(400, { error: 'El proveedor no tiene un correo válido registrado' })
+  if (!destinos.length && !vistaPrevia) return json(400, { error: 'El proveedor no tiene un correo válido registrado' })
 
   let apiKey = Deno.env.get('RESEND_API_KEY') ?? null
   if (!apiKey) { const { data } = await admin.rpc('get_secret', { secret_name: 'RESEND_API_KEY' }); apiKey = data ?? null }
-  if (!apiKey) return json(400, { error: 'Falta configurar RESEND_API_KEY' })
+  if (!apiKey && !vistaPrevia) return json(400, { error: 'Falta configurar RESEND_API_KEY' })
   const { data: par } = await admin.from('parametros').select('clave, valor')
   const p = Object.fromEntries((par ?? []).map((x) => [x.clave, x.valor]))
   const bcc = String(p.correo_copia ?? '').split(/[;,]/).map((c) => c.trim()).filter((c) => EMAIL_RE.test(c))
@@ -86,6 +87,8 @@ Deno.serve(async (req) => {
   <tr><td style="padding:22px 26px 26px;font-size:13px">Cordialmente,<br/><b>${esc(perfil.nombre)}</b> · Compras y Suministros<br/><span style="color:#64748B">${esc(p.firma2_nombre ?? '')} · ${esc(p.firma2_cargo ?? '')}</span></td></tr>
   <tr><td style="background:#EAF0FA;padding:12px;text-align:center;font-size:11px;color:#64748B">Clínica CAC Santa Bárbara · Proceso de Compras y Suministros</td></tr>
 </table></td></tr></table></body></html>`
+
+  if (vistaPrevia) return json(200, { asunto, html, destinatarios: destinos.join(', '), copia: bcc.join(', ') })
 
   const resp = await fetch('https://api.resend.com/emails', {
     method: 'POST', headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },

@@ -76,7 +76,16 @@ export function diagnosticar(paso: ClavePaso, err: unknown): Falla {
     'Pulse "Reintentar".', 'Si persiste, copie el detalle técnico y envíelo al administrador.'])
 }
 
-export default function ProgresoEnvio({ abierto, estados, falla, destino, pasoFallido, onReintentar, onCerrar }: {
+export type PasoInfo = { clave: ClavePaso; titulo: string; detalle: string; icono: LucideIcon }
+export type TextosProgreso = { enCurso: string; ok: string; mensajeOk: string }
+const TEXTOS_CARTA: TextosProgreso = {
+  enCurso: 'Enviando carta de reevaluación…', ok: 'Correo enviado',
+  mensajeOk: 'La carta se envió con el PDF adjunto y quedó registrada en el historial de envíos. La reevaluación aparece como Enviada.',
+}
+
+export default function ProgresoEnvio({ abierto, estados, falla, destino, pasoFallido, onReintentar, onCerrar, pasos = PASOS, textos = TEXTOS_CARTA }: {
+  pasos?: PasoInfo[]
+  textos?: TextosProgreso
   abierto: boolean
   estados: Record<ClavePaso, EstadoPaso>
   falla: Falla | null
@@ -87,8 +96,8 @@ export default function ProgresoEnvio({ abierto, estados, falla, destino, pasoFa
 }) {
   const [segundos, setSegundos] = useState(0)
   const [copiado, setCopiado] = useState(false)
-  const enCurso = PASOS.some((p) => estados[p.clave] === 'en_curso')
-  const terminado = PASOS.every((p) => estados[p.clave] === 'ok')
+  const enCurso = pasos.some((p) => estados[p.clave] === 'en_curso')
+  const terminado = pasos.every((p) => estados[p.clave] === 'ok')
 
   useEffect(() => {
     if (!abierto || !enCurso) return
@@ -99,8 +108,8 @@ export default function ProgresoEnvio({ abierto, estados, falla, destino, pasoFa
   }, [abierto, enCurso])
 
   if (!abierto) return null
-  const hechos = PASOS.filter((p) => estados[p.clave] === 'ok').length
-  const porcentaje = terminado ? 100 : Math.round(((hechos + (enCurso ? 0.5 : 0)) / PASOS.length) * 100)
+  const hechos = pasos.filter((p) => estados[p.clave] === 'ok').length
+  const porcentaje = terminado ? 100 : Math.round(((hechos + (enCurso ? 0.5 : 0)) / pasos.length) * 100)
   const barra = falla ? 'bg-rose-500' : terminado ? 'bg-emerald-500' : 'termometro-relleno'
 
   return createPortal(
@@ -109,7 +118,7 @@ export default function ProgresoEnvio({ abierto, estados, falla, destino, pasoFa
         <div className={`px-5 py-4 text-white ${falla ? 'bg-gradient-to-r from-rose-600 to-rose-500' : terminado ? 'bg-gradient-to-r from-emerald-600 to-emerald-500' : 'bg-gradient-to-r from-brand to-brand-light'}`}>
           <div className="flex items-center gap-2 text-base font-semibold">
             {falla ? <AlertTriangle size={18} /> : terminado ? <MailCheck size={18} /> : <Loader2 size={18} className="animate-spin" />}
-            {falla ? `No se pudo enviar · ${falla.tipo}` : terminado ? 'Correo enviado' : 'Enviando carta de reevaluación…'}
+            {falla ? `No se pudo enviar · ${falla.tipo}` : terminado ? textos.ok : textos.enCurso}
           </div>
           <div className="mt-0.5 truncate text-xs text-white/80">Destinatario: {destino}</div>
         </div>
@@ -118,7 +127,7 @@ export default function ProgresoEnvio({ abierto, estados, falla, destino, pasoFa
           {/* Termómetro */}
           <div>
             <div className="mb-1 flex justify-between text-xs text-slate-500">
-              <span>{falla ? 'Proceso detenido' : terminado ? 'Proceso completado' : `Paso ${Math.min(hechos + 1, PASOS.length)} de ${PASOS.length}`}</span>
+              <span>{falla ? 'Proceso detenido' : terminado ? 'Proceso completado' : `Paso ${Math.min(hechos + 1, pasos.length)} de ${pasos.length}`}</span>
               <span className="tabular-nums">{porcentaje}%{enCurso && segundos > 0 ? ` · ${segundos} s` : ''}</span>
             </div>
             <div className="h-4 overflow-hidden rounded-full bg-slate-100 shadow-inner">
@@ -128,7 +137,7 @@ export default function ProgresoEnvio({ abierto, estados, falla, destino, pasoFa
 
           {/* Etapas */}
           <ol className="space-y-1.5">
-            {PASOS.map((p) => {
+            {pasos.map((p) => {
               const e = estados[p.clave]
               const estilo = { ok: 'bg-emerald-500 text-white', error: 'bg-rose-500 text-white', en_curso: 'bg-brand text-white', pendiente: 'bg-slate-100 text-slate-400' }[e]
               return (
@@ -156,17 +165,13 @@ export default function ProgresoEnvio({ abierto, estados, falla, destino, pasoFa
               <div className="mt-2 text-xs font-semibold uppercase tracking-wide text-rose-700/80">Qué hacer</div>
               <ol className="mt-1 list-decimal space-y-0.5 pl-5 text-slate-700">{falla.acciones.map((a) => <li key={a}>{a}</li>)}</ol>
               <details className="mt-2 text-xs text-slate-500">
-                <summary className="cursor-pointer hover:text-slate-700">Detalle técnico{pasoFallido ? ` (paso: ${PASOS.find((p) => p.clave === pasoFallido)?.titulo})` : ''}</summary>
+                <summary className="cursor-pointer hover:text-slate-700">Detalle técnico{pasoFallido ? ` (paso: ${pasos.find((p) => p.clave === pasoFallido)?.titulo})` : ''}</summary>
                 <code className="mt-1 block whitespace-pre-wrap break-all rounded-lg bg-white p-2 text-[11px] text-slate-600">{falla.tecnico}</code>
               </details>
             </div>
           )}
 
-          {terminado && (
-            <p className="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800">
-              La carta se envió con el PDF adjunto y quedó registrada en el historial de envíos. La reevaluación aparece como <b>Enviada</b>.
-            </p>
-          )}
+          {terminado && <p className="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800">{textos.mensajeOk}</p>}
         </div>
 
         {!enCurso && (

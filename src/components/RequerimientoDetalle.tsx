@@ -10,7 +10,8 @@ import { ESTADOS, PASOS_REQ, SELECT_REQ, SELECT_REQ_BASICO, avisar, errorRpc, nA
 import type { Catalogos } from '../hooks/useCatalogos'
 import { Badge, Boton, CLASE_CAMPO, Campo, CampoMoneda, Modal, SelectBuscable, Spinner } from './ui'
 import Adjuntos from './Adjuntos'
-import { descargarOC, cargarDatosOC, enviarOCProveedor } from '../lib/ordenCompra'
+import { descargarOC, cargarDatosOC } from '../lib/ordenCompra'
+import EnvioOC from './EnvioOC'
 
 const fechaHora = (v: string) => new Date(v).toLocaleString('es-CO', { dateStyle: 'medium', timeStyle: 'short' })
 
@@ -26,6 +27,7 @@ export default function RequerimientoDetalle({ id, puedeAprobar, catalogos, onCl
   const [eventos, setEventos] = useState<EventoReq[]>([])
   const [accion, setAccion] = useState<Accion>(null)
   const [ocOcupado, setOcOcupado] = useState(false)
+  const [envioOC, setEnvioOC] = useState<null | { recien: boolean }>(null)
 
   const cargar = useCallback(async () => {
     if (!id) return
@@ -49,11 +51,9 @@ export default function RequerimientoDetalle({ id, puedeAprobar, catalogos, onCl
 
   async function accionOC(que: 'pdf' | 'enviar') {
     if (!id) return
+    if (que === 'enviar') { setEnvioOC({ recien: false }); return }
     setOcOcupado(true)
-    try {
-      if (que === 'pdf') await descargarOC(await cargarDatosOC(id, perfil?.nombre ?? ''))
-      else { const dest = await enviarOCProveedor(id, perfil?.nombre ?? ''); notify(`Orden de compra enviada al proveedor: ${dest}.`, 'success'); await cargar() }
-    } catch (e) { notify((e as Error).message, 'error') }
+    try { await descargarOC(await cargarDatosOC(id, perfil?.nombre ?? '')) } catch (e) { notify((e as Error).message, 'error') }
     setOcOcupado(false)
   }
 
@@ -75,7 +75,7 @@ export default function RequerimientoDetalle({ id, puedeAprobar, catalogos, onCl
       {compras && ['aprobada', 'en_cotizacion'].includes(r.estado) && <Boton variante={r.estado === 'aprobada' ? 'primario' : 'secundario'} onClick={() => setAccion({ tipo: 'cotizar' })}><FileText size={15} /> {r.cotizacion ? 'Editar cotización' : 'Registrar cotización'}</Boton>}
       {compras && r.estado === 'en_cotizacion' && <Boton onClick={() => setAccion({ tipo: 'oc' })}><Truck size={15} /> Emitir orden de compra</Boton>}
       {compras && r.oc?.numero_oc && <Boton variante="secundario" disabled={ocOcupado} onClick={() => accionOC('pdf')}><Download size={15} /> PDF de la OC</Boton>}
-      {compras && r.oc?.numero_oc && ['oc_emitida', 'recibida_parcial'].includes(r.estado) && <Boton variante="secundario" disabled={ocOcupado} onClick={() => accionOC('enviar')}><Mail size={15} /> {ocOcupado ? 'Enviando…' : 'Reenviar OC al proveedor'}</Boton>}
+      {compras && r.oc?.numero_oc && ['oc_emitida', 'recibida_parcial'].includes(r.estado) && <Boton variante="secundario" disabled={ocOcupado} onClick={() => accionOC('enviar')}><Mail size={15} /> Reenviar OC al proveedor</Boton>}
       {compras && ['oc_emitida', 'recibida_parcial'].includes(r.estado) && <Boton onClick={() => setAccion({ tipo: 'recibir' })}><PackageCheck size={15} /> Registrar recepción</Boton>}
       {(esDueno || compras) && r.estado === 'recibida' && <>
         <Boton variante="secundario" onClick={() => setAccion({ tipo: 'conformidad', conforme: false })}><ThumbsDown size={15} /> No conforme</Boton>
@@ -203,14 +203,16 @@ export default function RequerimientoDetalle({ id, puedeAprobar, catalogos, onCl
         </div>
       )}
 
-      {r && accion && <Acciones r={r} accion={accion} catalogos={catalogos} onCancelar={() => setAccion(null)} onHecho={hecho} />}
+      {r && accion && <Acciones r={r} accion={accion} catalogos={catalogos} onCancelar={() => setAccion(null)} onHecho={hecho}
+        onOcEmitida={async () => { await hecho('Orden de compra emitida y registrada en el control CS-F-006 (Etapa 2). Revise y envíe el correo al proveedor.'); setEnvioOC({ recien: true }) }} />}
+      {r && envioOC && <EnvioOC requerimientoId={r.id} abierto recienEmitida={envioOC.recien} onClose={() => setEnvioOC(null)} onEnviado={() => { cargar(); onCambio() }} />}
     </Modal>
   )
 }
 
 // --------------------------------------------------------------------------- modales de acción
-function Acciones({ r, accion, catalogos, onCancelar, onHecho }: {
-  r: Requerimiento; accion: NonNullable<Accion>; catalogos: Catalogos; onCancelar: () => void; onHecho: (msg: string) => void
+function Acciones({ r, accion, catalogos, onCancelar, onHecho, onOcEmitida }: {
+  r: Requerimiento; accion: NonNullable<Accion>; catalogos: Catalogos; onCancelar: () => void; onHecho: (msg: string) => void; onOcEmitida: () => void
 }) {
   const { notify } = useAlert()
   const [texto, setTexto] = useState('')
@@ -226,7 +228,6 @@ function Acciones({ r, accion, catalogos, onCancelar, onHecho }: {
   const plazo = r.cotizacion?.plazo_entrega_dias ?? catalogos.tiposGestion.find((t) => t.nombre === r.urgencia)?.dias_esperados ?? 0
   const [oc, setOc] = useState({ fecha_envio_oc: hoyBogota(), fecha_entrega_acordada: sumarDiasISO(hoyBogota(), plazo) })
   const [siguienteOC, setSiguienteOC] = useState<string>('')
-  const { perfil } = useAuth()
   useEffect(() => {
     if (accion.tipo !== 'oc') return
     supabase.from('parametros').select('valor').eq('clave', 'oc_ultimo').maybeSingle().then(({ data }) => setSiguienteOC(data ? String(Number(data.valor) + 1) : ''))
@@ -273,17 +274,7 @@ function Acciones({ r, accion, catalogos, onCancelar, onHecho }: {
       msg = 'Cotización registrada.'
     } else if (accion.tipo === 'oc') {
       res = await supabase.rpc('req_emitir_oc', { p_id: r.id, p: oc })
-      if (!res.error) {
-        try {
-          const dest = await enviarOCProveedor(r.id, perfil?.nombre ?? '')
-          msg = `Orden de compra emitida, registrada en el control CS-F-006 (Etapa 2) y enviada al proveedor: ${dest}.`
-        } catch (e) {
-          setOcupado(false)
-          notify(`La OC se emitió y quedó registrada, pero no se pudo enviar al proveedor: ${(e as Error).message} Puede reenviarla con «Reenviar OC al proveedor».`, 'warning')
-          onHecho('')
-          return
-        }
-      }
+      if (!res.error) { setOcupado(false); onOcEmitida(); return }
     } else if (accion.tipo === 'recibir') {
       res = await supabase.rpc('req_recibir', { p_id: r.id, p: { ...rec, items: items.map((i) => ({ id: i.id, cantidad: recItems[i.id]?.cantidad || 0, producto_id: recItems[i.id]?.producto_id || null })) } })
       msg = 'Recepción registrada: entradas cargadas al inventario.'
@@ -355,7 +346,7 @@ function Acciones({ r, accion, catalogos, onCancelar, onHecho }: {
           </div>
           <Campo etiqueta="Fecha de envío al proveedor"><input type="date" className={CLASE_CAMPO} value={oc.fecha_envio_oc} onChange={(e) => setOc({ ...oc, fecha_envio_oc: e.target.value, fecha_entrega_acordada: sumarDiasISO(e.target.value, plazo) })} /></Campo>
           <Campo etiqueta="Entrega acordada con el proveedor"><input type="date" className={CLASE_CAMPO} value={oc.fecha_entrega_acordada} onChange={(e) => setOc({ ...oc, fecha_entrega_acordada: e.target.value })} /></Campo>
-          <p className="text-xs text-slate-500 sm:col-span-2">Al confirmar: se crea el registro en <b>Control de OC (CS-F-006)</b> con las Etapas 1 y 2, y se envía al proveedor <b>{r.cotizacion?.proveedor?.razon_social}</b> un correo con la orden de compra en PDF (valor {moneda(r.cotizacion?.valor_total)}).</p>
+          <p className="text-xs text-slate-500 sm:col-span-2">Al confirmar: se crea el registro en <b>Control de OC (CS-F-006)</b> con las Etapas 1 y 2, y se abre la vista previa del correo y del PDF para enviarlos a <b>{r.cotizacion?.proveedor?.razon_social}</b> (valor {moneda(r.cotizacion?.valor_total)}).</p>
         </div>
       )}
 

@@ -12,6 +12,7 @@ const TITULOS: Record<TipoCatalogo, string> = { proceso: 'Procesos solicitantes'
 const PARAMETROS: { clave: string; etiqueta: string; ayuda?: string }[] = [
   { clave: 'firma1_nombre', etiqueta: 'Firma 1 · nombre' }, { clave: 'firma1_cargo', etiqueta: 'Firma 1 · cargo' },
   { clave: 'firma2_nombre', etiqueta: 'Firma 2 · nombre' }, { clave: 'firma2_cargo', etiqueta: 'Firma 2 · cargo' },
+  { clave: 'oc_ultimo', etiqueta: 'Último N° de orden de compra emitida', ayuda: 'La próxima OC tomará este número + 1. Cámbielo solo para alinear con otro sistema.' },
   { clave: 'correos_contacto', etiqueta: 'Correos de contacto (texto de la carta)' },
   { clave: 'correo_copia', etiqueta: 'Copia oculta de cada envío', ayuda: 'Opcional: correo del proceso de compras que recibe copia de cada carta enviada' },
 ]
@@ -86,7 +87,7 @@ export default function Catalogos() {
         acciones={tab !== 'carta' && <Boton onClick={() => setModal({ valor: '', orden: '0', activo: true, dias: tab === 'bodegas' ? 'Torre' : '0' })}><Plus size={15} /> Nuevo</Boton>} />
       <Tabs value={tab} onChange={setTab} tabs={[
         { value: 'proceso', label: TITULOS.proceso }, { value: 'categoria', label: TITULOS.categoria }, { value: 'sede', label: TITULOS.sede },
-        { value: 'empresa', label: TITULOS.empresa }, { value: 'tipos', label: 'Tiempos de gestión' }, { value: 'bodegas', label: 'Bodegas' }, { value: 'carta', label: 'Carta de reevaluación' },
+        { value: 'empresa', label: TITULOS.empresa }, { value: 'tipos', label: 'Tiempos de gestión' }, { value: 'bodegas', label: 'Bodegas' }, { value: 'carta', label: 'Parámetros (carta y OC)' },
       ]} />
 
       {tab === 'carta' ? (
